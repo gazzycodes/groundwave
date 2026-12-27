@@ -71,9 +71,10 @@ class MainActivity : AndroidApplication(), Platform {
         private fun until(limit: Float, done: () -> Boolean) = sequence { var t = 0f; while (t < limit && !done()) { t += com.badlogic.gdx.Gdx.graphics.deltaTime.coerceAtMost(0.5f); yield(Unit) } }
         private val script = sequence {
             yieldAll(wait("title", 3f)); press("settings"); yieldAll(wait("settings", 3f)); if (mode != Mode.SETTINGS) log("WRONG SCREEN settings"); press("DONE"); yieldAll(wait("back", 1f))
-            press("TAP TO"); useBot(Bot(3, 0.02f)); yieldAll(wait("lesson", 7f)); if (mode != Mode.PLAY) log("WRONG SCREEN play"); press("pause"); yieldAll(wait("paused", 3f)); if (mode != Mode.PAUSE) log("WRONG SCREEN pause"); press("RESUME"); yieldAll(wait("playing", 9f))
-            for (k in 1..5) { if (mode == Mode.RESULT) { useBot(null); yieldAll(wait("result_$k", 3f)); press("AGAIN"); useBot(Bot(3L + k, 0.02f)) }; yieldAll(wait("later_$k", 7f)) }
-            useBot(null); yieldAll(until(60f) { mode == Mode.RESULT }); yieldAll(wait("result", 4f)); if (mode != Mode.RESULT) log("WRONG SCREEN result"); press("Main menu"); yieldAll(wait("title_best", 3f)); if (mode != Mode.TITLE) log("WRONG SCREEN menu")
+            press("PLAY"); useBot(Bot(3, 0.012f)); yieldAll(wait("lesson", 6f)); if (mode != Mode.PLAY) log("WRONG SCREEN play"); press("pause"); yieldAll(wait("paused", 3f)); if (mode != Mode.PAUSE) log("WRONG SCREEN pause"); press("RESUME"); yieldAll(wait("playing", 9f)); yieldAll(until(25f) { sim.big || mode == Mode.RESULT }); yieldAll(wait("sky_full", 5f))
+            for (k in 1..3) { if (mode == Mode.RESULT) { useBot(null); yieldAll(wait("result_$k", 3f)); press("AGAIN"); useBot(Bot(3L + k, 0.012f)) }; yieldAll(wait("later_$k", 6f)) }
+            for (w in listOf("reef", "fever")) { save.thrown = 9999; visit(w); begin(); useBot(Bot(8L, 0.012f)); yieldAll(wait(w, 8f)); yieldAll(wait("${w}_later", 7f)) }
+            useBot(null); yieldAll(until(60f) { mode == Mode.RESULT }); yieldAll(wait("result", 4f)); if (mode != Mode.RESULT) log("WRONG SCREEN result"); press("Worlds"); yieldAll(wait("title_best", 3f)); if (mode != Mode.TITLE) log("WRONG SCREEN menu")
             log("all done"); while (true) { if (mode == Mode.TITLE || mode == Mode.RESULT) { yieldAll(wait("again", 2f)); begin(); useBot(Bot(System.nanoTime(), 0.03f)) }; yield(Unit) }
         }.iterator()
         override fun render() { super.render(); com.badlogic.gdx.Gdx.graphics.isContinuousRendering = true; if (script.hasNext()) script.next() }

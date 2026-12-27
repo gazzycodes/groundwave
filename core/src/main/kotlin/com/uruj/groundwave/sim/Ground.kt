@@ -7,14 +7,12 @@ import kotlin.math.floor
 
 /**
  * The ground as a stretched skin: a real wave equation, solved 240 times a second on a strip that travels with you.
- * Nothing here knows what a "good" slam is. A push that fits the back of a passing wave makes it taller, and one on its front eats it.
+ * A slam caves it in and sends a wall of it running ahead, which shrinks as it goes. That is why a slam from too far away throws nothing.
  */
 class Ground {
     private val n = Tuning.CELLS
     /** Height and speed. Cell i lies at (first + i) * DX, kept in a ring so moving on costs nothing. */
     val u = FloatArray(n); private val v = FloatArray(n); private val a = FloatArray(n)
-    /** How tight the skin is, cell by cell: waves run faster where it is tight and pile up where it is loose. */
-    private val tight = FloatArray(n) { 1f }
     var first = floor(-Tuning.BEHIND / Tuning.DX).toInt(); private set
     var c = Tuning.WAVE
     private class Push(var x: Float, var left: Float, val time: Float, val size: Float)
@@ -25,9 +23,6 @@ class Ground {
     val to get() = (first + n - 1) * Tuning.DX
 
     fun v(k: Int) = v[k]
-    fun tight(k: Int) = tight[k]
-    fun speedAt(x: Float): Float { val i = Math.round(x / Tuning.DX); return c * (if (i < first || i >= first + n) 1f else tight[at(i)]) }
-    private fun weave(x: Float): Float { val k = ((x - 40f) / 260f).coerceIn(0f, 1f); return 1f + Tuning.UNEVEN * k * Exact.sin(x * 0.043f) * (0.55f + 0.45f * Exact.sin(x * 0.0171f + 1f)) }
     fun height(x: Float): Float {
         val q = x / Tuning.DX; val i = floor(q).toInt(); if (i < first || i >= first + n - 1) return 0f
         val f = q - i; return u[at(i)] * (1 - f) + u[at(i + 1)] * f
@@ -39,14 +34,14 @@ class Ground {
      * A meteor lands at [x] with force [size]: the skin caves in under it, and the skin pushed out of the way piles up in front.
      * The push lasts a moment and runs along with the wave it makes.
      */
-    fun slam(x: Float, size: Float) { pushes += Push(x, 0.10f, 0.10f, size) }
+    fun slam(x: Float, size: Float) { pushes += Push(x, 0.05f, 0.05f, size) }
 
     private fun bump(s: Float): Float { val q = abs(s); if (q > 6f) return 0f; val h = 1f / cosh(q); return h * h }
 
     fun step(you: Float) {
         // move on: what falls off at the back comes in fresh at the front
         val want = floor((you - Tuning.BEHIND) / Tuning.DX).toInt()
-        while (first < want) { val k = at(first); u[k] = 0f; v[k] = 0f; first++; tight[k] = weave((first + n - 1) * Tuning.DX) }
+        while (first < want) { val k = at(first); u[k] = 0f; v[k] = 0f; first++ }
         val h = Tuning.DT / 2
         repeat(2) { half(h) }
     }
@@ -54,13 +49,13 @@ class Ground {
     private fun half(h: Float) {
         for (p in pushes) {
             if (p.left <= 0f) continue
-            val part = h / p.time; val c = speedAt(p.x); p.left -= h; p.x += c * h
-            val w = Tuning.WIDTH
+            val part = h / p.time; p.left -= h; p.x += c * h
+            val w = 1.9f; val lead = 2.6f
             val i0 = ((p.x - 16f) / Tuning.DX).toInt(); val i1 = ((p.x + 18f) / Tuning.DX).toInt()
             for (i in maxOf(i0, first)..minOf(i1, first + n - 1)) {
                 val s = i * Tuning.DX - p.x; val k = at(i)
                 // forward: a wall ahead of the pit
-                val f = s - Tuning.POCKET; val up = bump(f / w); val down = bump((s + 0.9f) / 2.1f)
+                val f = s - lead; val up = bump(f / w); val down = bump((s + 0.9f) / 2.1f)
                 val g = p.size * part * (up - 0.46f * down)
                 val dg = p.size * part * (-2f * up * kotlin.math.tanh(f / w) / w + 0.46f * 2f * down * kotlin.math.tanh((s + 0.9f) / 2.1f) / 2.1f)
                 // and a pit that springs back, sending a smaller wave the other way
@@ -74,7 +69,7 @@ class Ground {
         val last = first + n - 1
         for (i in first..last) {
             val k = at(i); val l = if (i == first) u[k] else u[at(i - 1)]; val q = if (i == last) u[k] else u[at(i + 1)]
-            a[k] = r * tight[k] * tight[k] * (l - 2 * u[k] + q)
+            a[k] = r * (l - 2 * u[k] + q)
         }
         val fade = exp(-2f * h / Tuning.FADE)
         for (i in 0 until n) {

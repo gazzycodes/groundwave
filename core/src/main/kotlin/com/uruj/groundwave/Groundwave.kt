@@ -4,16 +4,14 @@ import com.badlogic.gdx.ApplicationAdapter
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.Input
 import com.badlogic.gdx.InputAdapter
-import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.Align
 import com.uruj.groundwave.audio.AudioEngine
 import com.uruj.groundwave.gfx.Fx
-import com.uruj.groundwave.gfx.Looks
 import com.uruj.groundwave.gfx.Renderer
+import com.uruj.groundwave.gfx.World
 import com.uruj.groundwave.sim.*
 import com.uruj.groundwave.ui.Ui
-import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -30,16 +28,18 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
     private var acc = 0f; private var clock = 0f; private var since = 0f; private var quiet = 0f; private var opened = 0
     private var from = Mode.TITLE          // where settings goes back to
     private var bot: Bot? = null
-    private var shownScore = 0f; private var newBest = false; private var region = 0; private var say = ""; private var sayFor = 0f; private var sayRed = false
-    private var lost = 0L; private val hits = ArrayList<Float>()          // how far each slam was from the middle of the sweet spot, in metres
-    private var copied = 0f
+    private var show = Bot(5L, 0.012f)          // plays behind the title
+    private var shownScore = 0f; private var newBest = false; private var passed = false; private var copied = 0f; private var hopp = 0f; private var skyHop = 0f
+    private var lost = 0L; private val gaps = ArrayList<Float>()          // how close every slam was, in thousandths of a second before the wall
+    /** The world you look at on the title. It may still be locked. */
+    var looking: World = World.all[0]; private set
     /** For tests: hears everything that happens. */
     var watch: ((Event) -> Unit)? = null
     /** For tests that only want the rules and the screens. */
     var drawing = true
     private val design = 0.82f
 
-    private class Pop(val text: String, val f: Int, val x: Float, val y: Float, val z: Float, val r: Float, val g: Float, val b: Float, val life: Float, val size: Float) { var age = 0f }
+    private class Pop(val text: String, val big: Int, val x: Float, val y: Float, val r: Float, val g: Float, val b: Float, val life: Float, val size: Float, val seat: Int) { var age = 0f }
     private val pops = ArrayList<Pop>(); private val at = Vector3()
 
     override fun create() {
@@ -48,13 +48,15 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         platform.step("words"); ui = Ui(); guard = FrameGuard(design, if (save.sharp in 40..100) save.sharp / 100f else design)
         platform.step("sound"); audio = try { platform.openAudio()?.let { AudioEngine(it) } } catch (e: Throwable) { Gdx.app.error("Groundwave", "sound", e); null }
         audio?.musicOn = save.music; audio?.soundOn = save.sound; audio?.start()
-        ui.heard = { audio?.play("tap", 0.5f) }
+        ui.heard = { audio?.play("tap", 0.6f) }
+        if (save.shown == 0) save.shown = opened(save.thrown); look(World.of(save.world).takeIf { it.need <= save.thrown } ?: World.all[0])
         fresh(); lost = platform.graphicsId()
         Gdx.input.inputProcessor = Hand(); Gdx.input.setCatchKey(Input.Keys.BACK, true)
         platform.wantFps(0); platform.step("first picture")
-        log("started best=${save.best} runs=${save.runs}")
+        log("started best=${save.best} runs=${save.runs} rules=2")
     }
     private fun log(s: String) = Gdx.app.log("Groundwave", "GW $s")
+    private fun opened(thrown: Int) = World.all.count { it.need <= thrown }
 
     override fun resize(w: Int, h: Int) {
         if (w < 10 || h < 10) return
@@ -63,40 +65,44 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
 
     // ---------------------------------------------------------------- runs
 
-    private fun fresh(seed: Long = System.nanoTime()) { sim = Sim(seed); fx.reset(sim); acc = 0f; region = 0; pops.clear(); hits.clear(); shownScore = 0f; sayFor = 0f; say = "" }
+    private fun look(w: World) { looking = w; fx.world = w; ui.paint = w.button; audio?.world = w.kind }
+    private fun fresh(seed: Long = System.nanoTime()) { sim = Sim(seed); show = Bot(seed, 0.012f); fx.reset(sim); audio?.hush(); audio?.fresh(); acc = 0f; pops.clear(); gaps.clear(); shownScore = 0f; passed = false }
 
     fun begin(seed: Long = System.nanoTime()) {
-        fresh(seed); go(Mode.PLAY); guard.fresh(); save.runs++; sim.tap(); fx.menu = 0f
-        audio?.play("dive", 0.6f); log("run started seed=$seed lesson=${save.learned}")
+        if (looking.need > save.thrown) look(World.of(save.world))
+        save.world = looking.id; fresh(seed); go(Mode.PLAY); guard.fresh(); save.runs++; fx.menu = 0f
+        audio?.play("open", 0.35f); for (i in 0..5) audio?.tone(i, 0.30f, (i - 2.5f) * 0.2f, 0.15f + i * 0.17f); log("run started seed=$seed world=${looking.id} lesson=${save.learned}")
     }
     fun useBot(b: Bot?) { bot = b }
     private fun go(m: Mode) { mode = m; since = 0f; quiet = 0f; platform.stayLit(m == Mode.PLAY); ui.forgetTouch() }
-    fun menu() { fresh(); go(Mode.TITLE) }
+    fun menu() { if (looking.need > save.thrown) look(World.of(save.world)); fresh(); go(Mode.TITLE) }
 
+    private var wasThrown = 0; private var unlocked: World? = null; private var short = 0L
     private fun over() {
-        newBest = sim.score > save.best && sim.score > 0; val first = save.best == 0L
+        val before = save.best; newBest = sim.score > before && sim.score > 0; short = before - sim.score
         if (newBest) save.best = sim.score
-        save.far = max(save.far, sim.distance.toInt()); save.tall = max(save.tall, (sim.tallest * 10).toInt()); save.streak = max(save.streak, sim.bestStreak)
-        val off = if (hits.isEmpty()) 0f else hits.sum() / hits.size
-        val line = "%.0fs %dm score %d %s wave %.1f slams %d perfect %d avg off %+.2fm fps %.0f sharp %.2f heat %d".format(java.util.Locale.US, sim.time, sim.distance.toInt(), sim.score, sim.death?.name ?: "?", sim.tallest, sim.slams, sim.perfectSlams, off, guard.fps, guard.scale, platform.heat)
+        save.most = max(save.most, sim.most); save.skies = max(save.skies, sim.skies); wasThrown = save.thrown; save.thrown += sim.thrown
+        val now = opened(save.thrown); unlocked = if (now > save.shown) World.all[now - 1] else null; save.shown = max(save.shown, now)
+        val mean = if (gaps.isEmpty()) 0f else gaps.sum() / gaps.size
+        val line = "%s %.0fs %dm score %d %s sky %d filled %d slams %d perfect %d thrown %d avg %.0fms fps %.0f sharp %.2f heat %d".format(java.util.Locale.US, looking.id, sim.time, sim.distance.toInt(), sim.score, sim.death?.name ?: "?", sim.most, sim.skies, sim.slams, sim.perfects, sim.thrown, mean, guard.fps, guard.scale, platform.heat)
         save.log = (save.log.split("\n").filter { it.isNotEmpty() } + line).takeLast(20).joinToString("\n"); save.sharp = (guard.scale * 100).toInt(); save.flush()
-        log("result $line best=${save.best}"); if (newBest && !first) audio?.play("best", 0.7f)
+        log("result $line best=${save.best}"); if (unlocked != null) audio?.play("best", 0.8f) else if (newBest && before > 0L) audio?.play("best", 0.7f)
         go(Mode.RESULT)
     }
 
     /** What a tester can paste into the chat: the phone and the last runs. Nothing leaves the phone by itself. */
-    private fun report() = "Groundwave ${platform.versionName}\n${platform.device}, ${renderer.outW}x${renderer.outH} at ${platform.refresh.toInt()} Hz\nbest ${save.best}, runs ${save.runs}\n${save.log}"
+    private fun report() = "Groundwave ${platform.versionName}\n${platform.device}, ${renderer.outW}x${renderer.outH} at ${platform.refresh.toInt()} Hz\nbest ${save.best}, runs ${save.runs}, thrown ${save.thrown}, most in the air ${save.most}, skies ${save.skies}\n${save.log}"
 
     /** A finger or a key. The rules hear it in the same moment, not when it is lifted. */
     private fun press() {
         when (mode) {
-            Mode.TITLE -> begin()
-            Mode.PLAY -> if (!sim.dead) { if (sim.tap()) { audio?.play("dive", 0.55f); platform_buzz(8, 0.25f) } }
+            Mode.TITLE -> if (looking.need <= save.thrown) begin()
+            Mode.PLAY -> sim.tap()
             Mode.RESULT -> if (since > 0.45f) begin()
             else -> {}
         }
     }
-    private fun platform_buzz(ms: Int, k: Float) { if (save.buzz && drawing) platform.buzz(ms, k) }
+    private fun buzz(ms: Int, k: Float) { if (save.buzz && drawing && mode == Mode.PLAY) platform.buzz(ms, k) }
 
     private inner class Hand : InputAdapter() {
         override fun touchDown(x: Int, y: Int, p: Int, b: Int): Boolean {
@@ -112,12 +118,12 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         }
     }
     private fun back() { when (mode) { Mode.PLAY -> if (!sim.dead) hold(); Mode.PAUSE -> menu(); Mode.SETTINGS -> go(from); Mode.RESULT -> menu(); Mode.TITLE -> Gdx.app.exit() } }
-    private fun hold() { go(Mode.PAUSE); save.flush() }
+    private fun hold() { go(Mode.PAUSE); audio?.hush(); save.flush() }
     private fun wakeUp() { if (!Gdx.graphics.isContinuousRendering) { Gdx.graphics.isContinuousRendering = true; Gdx.graphics.requestRendering(); guard.settle() } }
 
     override fun pause() { if (mode == Mode.PLAY && !sim.dead) hold(); save.flush(); audio?.sleep() }
     override fun resume() {
-        val id = platform.graphicsId(); if (id != lost) { lost = id; renderer.dispose(); renderer = Renderer(); ui.dispose(); ui = Ui().also { it.heard = { audio?.play("tap", 0.5f) } }; resize(Gdx.graphics.width, Gdx.graphics.height); log("graphics rebuilt") }
+        val id = platform.graphicsId(); if (id != lost) { lost = id; renderer.dispose(); renderer = Renderer(); ui.dispose(); ui = Ui().also { it.heard = { audio?.play("tap", 0.6f) }; it.paint = looking.button }; resize(Gdx.graphics.width, Gdx.graphics.height); log("graphics rebuilt") }
         audio?.wake(); wakeUp()
     }
     override fun dispose() { audio?.close(); renderer.dispose(); ui.dispose() }
@@ -131,72 +137,75 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         if (opened < 3 && ++opened == 3) platform.step("")
     }
 
+    /** Time almost stands still in front of the first few walls, so a new thumb sees what it is waiting for. */
+    private fun lesson(): Float {
+        if (mode != Mode.PLAY || save.learned >= Save.LESSON || sim.dead || sim.big || sim.mode != Sim.Mode.FLY) return -1f
+        val t = sim.next() ?: return -1f; return sim.gap(t) / max(1f, sim.vx)
+    }
+
     fun frame(real: Float) {
-        val dt0 = min(real, 0.05f); clock += dt0; since += dt0; quiet += dt0; copied -= dt0
-        val live = mode == Mode.PLAY || mode == Mode.RESULT
-        if (live) {
-            // the lesson: time almost stands still while the ring crosses the light, so a new thumb can see what it is waiting for
-            val lesson = mode == Mode.PLAY && save.learned < Save.LESSON && sim.mode == Sim.Mode.FALL && sim.hasWave && !sim.dead && sim.slams > 0
-            val slow = if (lesson && sim.aim > -Tuning.GOOD && sim.aim < Tuning.PERFECT) 0.24f - 0.03f * save.learned.coerceAtMost(2) + 0.12f * save.learned else 1f
-            val dt = dt0 * fx.speed * slow; acc += dt
+        val dt0 = min(real, 0.05f); clock += dt0; since += dt0; quiet += dt0; copied -= dt0; hopp *= exp(-dt0 * 9f); skyHop *= exp(-dt0 * 9f)
+        val title = mode == Mode.TITLE || mode == Mode.SETTINGS && from == Mode.TITLE
+        if (mode == Mode.PLAY || mode == Mode.RESULT || title) {
+            val l = lesson(); val slow = if (l in 0f..0.17f) 0.10f + 0.05f * save.learned else if (l in 0f..0.34f) 0.45f else 1f
+            val dt = dt0 * fx.speed * slow * (if (title) 0.8f else 1f); acc += dt
+            fx.menu += ((if (title) 1f else 0f) - fx.menu) * (1f - exp(-dt0 * 4f)); if (title && since < 0.05f) fx.menu = 1f
             var n = 0
             while (acc >= Tuning.DT && n++ < 12) {
                 acc -= Tuning.DT
-                bot?.let { if (it.press(sim) && sim.tap()) audio?.play("dive", 0.5f) }
+                if (title) { if (show.press(sim)) sim.tap() } else bot?.let { if (it.press(sim)) sim.tap() }
                 val was = sim.dead; sim.step(); if (!sim.dead) fx.afterStep(sim)
                 for (e in sim.events) hear(e); sim.events.clear()
                 if (sim.dead && !was) break
             }
             if (acc > Tuning.DT) acc = 0f
             fx.update(sim, dt0, dt)
-            if (mode == Mode.PLAY && sim.dead) { deadFor += dt0; if (deadFor > 0.95f) { deadFor = 0f; over() } } else deadFor = 0f
-        } else if (mode == Mode.TITLE || mode == Mode.SETTINGS && from == Mode.TITLE) { fx.menu = 1f; fx.update(sim, dt0, dt0); acc = 0f }
-        sound(dt0)
+            if (title && sim.dead) fresh()
+            if (mode == Mode.PLAY && sim.dead) { deadFor += dt0; if (deadFor > 0.80f) { deadFor = 0f; over() } } else deadFor = 0f
+        }
+        audio?.let { a -> a.volume = if (title) 0.42f else if (mode == Mode.PAUSE || mode == Mode.SETTINGS) 0.5f else 1f; a.speed = if (sim.dead) 0.45f else if (mode == Mode.PLAY && fx.speed in 0.1f..0.6f) 0.55f else 1f; a.wind = if (mode == Mode.PLAY && !sim.dead) (if (sim.mode == Sim.Mode.SLAM) 0.9f else 0.25f + (if (sim.big) 0.3f else 0f)) else 0f }
         val i = pops.iterator(); while (i.hasNext()) { val p = i.next(); p.age += dt0; if (p.age > p.life) i.remove() }
-        sayFor -= dt0; val d = if (sim.dead) 9f else 1f; shownScore += (sim.score - shownScore) * (1f - exp(-dt0 * 12f * d)); if (sim.score - shownScore < 0.6f) shownScore = sim.score.toFloat()
-        if (drawing) { renderer.draw(sim, fx, (acc / Tuning.DT).coerceIn(0f, 1f), if (mode == Mode.PAUSE || mode == Mode.SETTINGS) 0.35f else if (mode == Mode.RESULT) 1f - 0.45f * min(1f, since * 3f) else 1f) }
+        val was = shownScore.toLong(); shownScore += (sim.score - shownScore) * (1f - exp(-dt0 * 14f)); if (sim.score - shownScore < 0.6f) shownScore = sim.score.toFloat(); if (shownScore.toLong() != was) hopp = max(hopp, 0.35f)
+        if (drawing) renderer.draw(sim, fx, (acc / Tuning.DT).coerceIn(0f, 1f), if (mode == Mode.PAUSE || mode == Mode.SETTINGS) 0.45f else if (mode == Mode.RESULT) 1f - 0.35f * min(1f, since * 3f) else if (looking.need > save.thrown) 0.40f else 1f)
         ui.begin(); screens(dt0); if (drawing) ui.flush(); ui.endTouches(); ui.map()?.let { log("buttons $it") }
         // nothing moves on these screens, so nothing is drawn until a finger comes back
-        val still = (mode == Mode.PAUSE || mode == Mode.SETTINGS) && quiet > 1.2f || mode == Mode.RESULT && since > 6f && quiet > 6f || mode == Mode.TITLE && quiet > 40f
-        if (still && Gdx.graphics.isContinuousRendering && bot == null) Gdx.graphics.isContinuousRendering = false
+        val still = (mode == Mode.PAUSE || mode == Mode.SETTINGS) && quiet > 1.2f || mode == Mode.RESULT && since > 6f && quiet > 6f || mode == Mode.TITLE && quiet > 45f
+        if (still && Gdx.graphics.isContinuousRendering && bot == null) { Gdx.graphics.isContinuousRendering = false; audio?.hush() }
     }
     private var deadFor = 0f
 
-    private fun sound(dt: Float) {
-        val a = audio ?: return; val play = mode == Mode.PLAY && !sim.dead
-        a.pad = if (mode == Mode.PAUSE) 0.35f else 0.9f; a.pulse = if (play) 0.95f else 0.0f; a.drums = if (play && sim.slams > 1) min(1f, 0.45f + sim.streak * 0.12f) else 0f; a.sky = if (play) ((sim.streak - 3) / 5f).coerceIn(0f, 1f) else 0f
-        a.speed = if (play || mode == Mode.TITLE) (if (fx.speed < 0.1f) 1f else fx.speed) else 0.4f; a.rumble = if (play) min(0.8f, sim.waveH / 11f) else 0f
-        a.wind = if (play) (if (sim.mode == Sim.Mode.SLAM) 0.9f else 0.20f + 0.02f * max(0f, sim.y)) else 0f; a.key = intArrayOf(0, 3, -2, 5, 1)[Looks.at(sim.distance) % 5]
+    private fun pop(t: String, big: Int, x: Float, y: Float, c: Int, life: Float = 0.9f, size: Float = 1f, seat: Int = 0) {
+        if (mode != Mode.PLAY) return; pops.removeAll { it.seat == seat }          // one word at a time in every place
+        pops += Pop(t, big, x, y, ((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f, life, size, seat)
     }
 
-    private fun pop(t: String, f: Int, x: Float, y: Float, z: Float, r: Float, g: Float, b: Float, life: Float = 0.9f, size: Float = 1f) { if (pops.size > 7) pops.removeAt(0); pops += Pop(t, f, x, y, z, r, g, b, life, size) }
-    private fun tell(t: String, secs: Float, red: Boolean = false) { say = t; sayFor = secs; sayRed = red }
-    private var before = 0f
-
     private fun hear(e: Event) {
-        fx.on(e, sim); watch?.invoke(e); val a = audio
+        fx.on(e, sim); if (mode == Mode.PLAY) watch?.invoke(e); val a = audio; val w = AudioEngine.NAMES[looking.kind]; val pan = ((e.x - sim.x - 6f) / 22f).coerceIn(-0.7f, 0.7f)
         when (e.type) {
+            Ev.DIVE -> { a?.play("dive", 0.5f); buzz(6, 0.25f) }
             Ev.SLAM -> {
-                val g = e.grade!!; val good = g == Grade.PERFECT || g == Grade.NOVA; before = sim.waveH
-                a?.play(if (g == Grade.NOVA) "nova" else "slam", if (good || g == Grade.START) 1f else 0.62f, if (good) -2f else 0f)
-                if (sim.hasWave) hits += (sim.x - sim.pocket).coerceIn(-9f, 9f)
-                if (good) a?.bell(sim.streak, 0.5f, 0f)
-                if (g != Grade.START) { val name = when (g) { Grade.NOVA -> "TIDAL SLAM"; Grade.PERFECT -> "PERFECT"; Grade.EARLY -> "TOO EARLY"; Grade.LATE -> "TOO LATE"; else -> "MISSED THE WAVE" }
-                    when (g) { Grade.NOVA -> pop(name, 3, e.x, e.y + 5f, 0f, 0.55f, 0.95f, 1f, 1.5f, 1.15f); Grade.PERFECT -> pop(name, 2, e.x, e.y + 4f, 0f, 1f, 0.84f, 0.35f, 0.9f, 1.15f); Grade.MISS -> pop(name, 1, e.x, e.y + 4f, 0f, 1f, 0.45f, 0.45f, 1.1f, 1.1f); else -> pop(name, 1, e.x, e.y + 4f, 0f, 0.85f, 0.82f, 1f, 0.8f) } }
-                if (save.learned < Save.LESSON && g != Grade.START && g != Grade.MISS) { save.learned++; if (save.learned == Save.LESSON) tell("You've got it. Now at full speed!", 2.2f) }
-                platform_buzz(if (g == Grade.NOVA) 90 else if (good || g == Grade.START) 38 else 18, if (good) 1f else 0.6f)
+                val g = e.grade!!; a?.bar(sim.sky.size, sim.beat, e.k, g.times > 0 && g != Grade.FREE, sim.big)
+                e.thing?.let { if (g != Grade.FREE && mode == Mode.PLAY && !sim.big) gaps += if (g == Grade.CLUTCH) -40f else (sim.gap(it) / (Tuning.RUN * sim.pace) * 1000f).coerceIn(0f, 700f) }
+                when (g) {
+                    Grade.CLUTCH -> { pop("SO CLOSE!", 2, e.x, e.y + 7.5f, 0xFF5FA8, 1.2f, 1.25f); for (i in 0..5) a?.tone(4 + i, 0.4f, 0f, 0.05f * i); a?.play("gem", 0.8f, 5f) }
+                    Grade.PERFECT -> if (!sim.big) { pop(if (sim.streak > 2) "PERFECT ${sim.streak}" else "PERFECT", 1, e.x, e.y + 7f, 0xFFE24B, 0.8f, 1f + 0.03f * min(10, sim.streak)); a?.play("gem", 0.55f, min(12, sim.streak).toFloat()) }
+                    Grade.SOON -> pop("TOO FAR", 0, e.x, e.y + 6.5f, 0xFFFFFF, 0.9f, 1.1f)
+                    else -> {}
+                }
+                buzz(if (g == Grade.CLUTCH) 70 else if (g == Grade.PERFECT) 40 else 22, if (g.times >= 3) 1f else 0.6f)
             }
-            Ev.LAUNCH -> { a?.play("launch", 0.5f, (e.k - 18f) * 0.5f); if (sim.last != Grade.START && sim.hasWave) { val d = sim.waveH - before; if (abs(d) >= 0.2f) pop("wave %s%.1f m".format(java.util.Locale.US, if (d > 0) "+" else "", d), 0, sim.waveX, sim.waveH + 1.6f, 0f, if (d > 0) 0.5f else 1f, if (d > 0) 1f else 0.5f, if (d > 0) 0.9f else 0.5f, 0.9f, 1.15f) } }
-            Ev.THROW -> { val t = e.thing!!; if (t.kind == Thing.Kind.TOWER) { a?.play("throw", 0.75f, -t.need * 0.6f + 2f, 0.3f); pop("+${(10 + (t.need * 8).toInt()) * sim.multiplier}", 0, t.x, t.y + t.h + 1f, 0f, 0.5f, 0.95f, 1f, 0.8f); platform_buzz(12, 0.4f) } else if (e.z < 20f && t.h > 3f) a?.play("throw", 0.16f, 5f, 0.4f) }
-            Ev.SMASH -> { a?.play("smash", 0.75f, ((sim.smashed % 5) - 2).toFloat()); pop("SMASH", 1, e.x, e.y + 2f, 0f, 1f, 0.75f, 0.4f, 0.7f); platform_buzz(22, 0.7f) }
-            Ev.LAND -> if (abs(e.x - sim.x) < 40f && e.k > 2.5f) a?.play("land", (0.5f - abs(e.x - sim.x) * 0.01f) * (if (e.z > 15f) 0.35f else 0.8f), 4f - e.k * 0.6f, ((e.x - sim.x) / 30f).coerceIn(-0.8f, 0.8f))
-            Ev.SWARM -> a?.play("bug", 0.16f, e.thing!!.seed * 9f, 0.3f)
-            Ev.KILL -> { a?.play("kill", 0.85f); pop("MINE DOWN +${100 * sim.multiplier}", 1, e.x, e.y + 2f, 0f, 1f, 0.6f, 0.5f, 1.0f); platform_buzz(40, 0.9f) }
-            Ev.BOUNCE -> { a?.play("bounce", 0.7f); if (sim.slams > 0) pop("NO SLAM", 1, e.x, e.y + 3f, 0f, 1f, 0.5f, 0.5f, 0.9f); platform_buzz(10, 0.4f) }
-            Ev.NEAR -> { a?.play("near", 0.6f); pop("OVER IT", 0, e.x, e.y + 2f, 0f, 0.6f, 1f, 1f, 0.7f) }
-            Ev.NOVA_READY -> { a?.play("ready", 0.55f); if (save.told and 4 == 0) { save.told = save.told or 4; tell("Four perfect in a row. Your next perfect is huge!", 2.6f) } }
-            Ev.DIE -> { a?.play("death", 1f); a?.play("slam", 0.7f, -5f); platform_buzz(140, 1f) }
-            Ev.REGION -> {}
+            Ev.THROW -> { a?.play("${w}_pop", 0.75f, 2f - e.k * 6f, pan); skyHop = 1f; if (mode == Mode.PLAY && save.learned < Save.LESSON) save.learned++; if (!sim.big) pop("+${sim.gained}", 0, e.x + 1.5f, e.y + 11f, 0xFFFFFF, 0.8f, 1f + min(0.5f, sim.gained * 0.01f), 1)
+                if (!passed && mode == Mode.PLAY && save.best > 0 && sim.score > save.best) { passed = true; pop("NEW BEST!", 2, 0f, 0f, 0x7CFFB0, 1.8f, 1f, 2); a?.play("best", 0.5f) } }
+            Ev.JOIN -> { a?.play("${w}_pop", 0.35f, 7f, pan); skyHop = 1f }
+            Ev.ROCK -> a?.play("rock", 0.5f, 0f, 0.3f)
+            Ev.BOUNCE -> a?.play("${w}_land", 0.45f, 4f - e.k * 0.35f, pan)
+            Ev.LOST -> if (e.x - sim.x > -20f) a?.play("${w}_land", 0.6f, -3f, pan)
+            Ev.WALL -> { a?.play("wall", 0.6f); buzz(10, 0.5f) }
+            Ev.GIANT -> { a?.play("giant", 0.9f); pop("SKY FULL!", 2, 0f, 0f, 0xFFE24B, 1.5f, 1.15f, 2); buzz(120, 1f) }
+            Ev.BURST -> { a?.play("${w}_pop", 0.6f, if (e.k > 0.5f) (e.thing!!.seed * 9f) else -4f, pan, if (e.k > 0.5f) e.thing!!.seed * 0.5f else 0f); if (e.k < 0.5f) { skyHop = 1f; buzz(18, 0.8f) } }
+            Ev.CASH -> { a?.play("cash", 0.9f); pop("+${num(e.n.toLong())}", 2, 0f, 0f, 0x7CFFB0, 1.4f, 1.2f, 2); buzz(60, 1f) }
+            Ev.DIE -> { a?.hush(); a?.play("crash", 1f); buzz(140, 1f) }
+            Ev.KICK -> {}
         }
     }
 
@@ -206,120 +215,100 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
     private fun screens(dt: Float) {
         val u = ui.u
         when (mode) {
-            Mode.TITLE -> title(); Mode.PLAY -> hud(dt); Mode.RESULT -> result()
+            Mode.TITLE -> title(); Mode.PLAY -> hud(); Mode.RESULT -> result()
             Mode.PAUSE -> {
-                ui.center("PAUSED", ui.huge, ui.h * 0.72f); val bw = 640f * u; val x = (ui.w - bw) / 2
-                if (ui.primary("RESUME", x, ui.h * 0.52f, bw, 150f * u, 0.5f + 0.5f * sin(clock * 3f))) go(Mode.PLAY)
-                if (ui.secondary("Start over", x, ui.h * 0.52f - 170f * u, bw, 120f * u)) begin()
-                if (ui.secondary("Settings", x, ui.h * 0.52f - 310f * u, bw, 120f * u)) { from = Mode.PAUSE; go(Mode.SETTINGS) }
-                if (ui.secondary("Main menu", x, ui.h * 0.52f - 450f * u, bw, 120f * u)) menu()
+                ui.center("PAUSED", ui.huge, ui.h * 0.76f); val bw = 700f * u; val x = (ui.w - bw) / 2; var y = ui.h * 0.53f
+                if (ui.primary("RESUME", x, y, bw, 170f * u, 0.5f + 0.5f * sin(clock * 3f))) go(Mode.PLAY)
+                y -= 190f * u; if (ui.secondary("Start over", x, y, bw, 130f * u)) begin(); y -= 172f * u; if (ui.secondary("Settings", x, y, bw, 130f * u)) { from = Mode.PAUSE; go(Mode.SETTINGS) }; y -= 172f * u; if (ui.secondary("Main menu", x, y, bw, 130f * u)) menu()
             }
             Mode.SETTINGS -> settings()
         }
-        if (save.fps) ui.text("${guard.fps.toInt()} fps  worst ${guard.worst.toInt()} ms  ${(guard.scale * 100).toInt()}% sharp", ui.small, 0f, ui.bottom + 20f * u, ui.w, Align.center, 0.7f, 0.9f, 0.8f, 0.9f, 0.8f)
+        if (save.fps) ui.text("${guard.fps.toInt()} fps  worst ${guard.worst.toInt()} ms  ${(guard.scale * 100).toInt()}% sharp", ui.small, 0f, ui.bottom + 24f * u, ui.w, Align.center, 1f, 1f, 1f, 0.9f, 0.75f)
+    }
+
+    private val rainbow = intArrayOf(0xFF5B5B, 0xFFB020, 0xFFE24B, 0x5CE07A, 0x3FC8FF, 0xB98CFF, 0xFF7FC0)
+    /** The name rides on a wave, every letter a toy of its own. */
+    private fun word(t: String, y: Float, k: Float, first: Int) {
+        var full = 0f; for (c in t) full += ui.width(c.toString(), ui.title) * k; var x = (ui.w - full) / 2
+        for ((i, c) in t.withIndex()) { val s = c.toString(); val w = ui.width(s, ui.title) * k; val p = sin(clock * 2.6f - (i + first) * 0.62f); val col = rainbow[(i + first) % rainbow.size]; ui.text(s, ui.title, x, y + p * 20f * ui.u, w, Align.left, ((col shr 16) and 255) / 255f, ((col shr 8) and 255) / 255f, (col and 255) / 255f, 1f, k); x += w }
     }
 
     private fun title() {
-        val u = ui.u; val b = 0.5f + 0.5f * sin(clock * 3.2f); val k = min(1f, (ui.w - 90f * u) / (ui.width("GROUNDWAVE", ui.title) + 1f))
-        ui.center("GROUNDWAVE", ui.title, ui.h * 0.80f, 1f, 0.95f, 0.9f, 1f, k)
-        ui.center("Slam the ground. Ride the wave.", ui.small, ui.h * 0.80f - 175f * u * k, 0.92f, 0.86f, 1f, 1f, 1.15f)
-        val bw = 700f * u; if (ui.primary("TAP TO DROP", (ui.w - bw) / 2, ui.h * 0.17f, bw, 160f * u, b)) begin()
-        if (save.best > 0) ui.center("BEST  ${num(save.best)}", ui.mid, ui.h * 0.17f - 60f * u, 1f, 0.85f, 0.5f)
-        val d = 116f * u; if (ui.round(ui.w - d - 40f * u, ui.top - d, d, 1)) { from = Mode.TITLE; go(Mode.SETTINGS) }
+        val u = ui.u; val k = min(1f, (ui.w - 100f * u) / (6.2f * ui.width("O", ui.title) + 1f)); val open = looking.need <= save.thrown; val i = World.all.indexOf(looking)
+        word("GROUND", ui.h * 0.865f, k, 0); word("WAVE", ui.h * 0.865f - 238f * u * k, k, 6)
+        // the world, with an arrow on each side
+        val bw = ui.w - 120f * u; val x = 60f * u; val y = ui.h * 0.30f; val d = 132f * u
+        ui.panel(x + d * 0.5f, y - 6f * u, bw - d, d + 12f * u, 44f * u, 0.13f, 0.04f, 0.22f, 0.86f)
+        if (ui.round(x, y, d, 2, i > 0) && i > 0) turn(World.all[i - 1]); if (ui.round(x + bw - d, y, d, 3, i < World.all.size - 1) && i < World.all.size - 1) turn(World.all[i + 1])
+        val inner = bw - 2 * d - 40f * u; val s = min(1f, inner / (ui.width(looking.name, ui.big) + 1f)); ui.text(looking.name, ui.big, x + d + 20f * u, y + d / 2 + ui.big.capHeight * s / 2, inner, Align.center, 1f, 1f, 1f, 1f, s)
+        val b = 0.5f + 0.5f * sin(clock * 3.4f)
+        if (open) { if (ui.primary("PLAY", x, ui.h * 0.155f, bw, 190f * u, b)) begin(); if (save.best > 0) ui.center("BEST ${num(save.best)}", ui.mid, ui.h * 0.155f - 50f * u) else ui.center("Tap to slam. Throw the city.", ui.mid, ui.h * 0.155f - 50f * u, scale = 0.95f) }
+        else unlock(looking, save.thrown, x, ui.h * 0.155f + 60f * u, bw)
+        val g = 120f * u; if (ui.round(ui.w - g - 40f * u, ui.top - g, g, 1)) { from = Mode.TITLE; go(Mode.SETTINGS) }
+    }
+    private fun turn(w: World) { look(w); if (w.need <= save.thrown) { save.world = w.id; save.flush() }; fresh(); since = 0f }
+    /** How far the next world still is. */
+    private fun unlock(w: World, have: Int, x: Float, y: Float, bw: Float) {
+        val u = ui.u; ui.text("Throw ${w.need} buildings to open", ui.mid, x, y + 122f * u, bw, Align.center, 1f, 1f, 1f, 1f, 0.95f)
+        ui.meter(x + 20f * u, y, bw - 40f * u, 54f * u, have / w.need.toFloat(), w.button[0]); ui.text("${min(have, w.need)} / ${w.need}", ui.small, x, y - 24f * u, bw, Align.center, 1f, 1f, 1f)
     }
 
-    private fun hud(dt: Float) {
-        val u = ui.u; val d = 104f * u
-        // the newest word keeps its place, older ones step up out of its way, and all of them stay off the line of help
-        taken = 0; if (save.learned < Save.LESSON || sayFor > 0f) take(0f, ui.h * 0.67f - 60f * u, ui.w, 190f * u)
-        for (i in pops.indices.reversed()) {
-            val p = pops[i]; renderer.spot(p.x, p.y, p.z, at); if (at.z > 1f) continue; val q = p.age / p.life; val a = min(1f, (1f - q) * 3f); val f: BitmapFont = when (p.f) { 0 -> ui.mid; 1 -> ui.mid; 2 -> ui.big; else -> ui.huge }
-            val plain = ui.width(p.text, f); val s = min(p.size * (1f + 0.55f * exp(-p.age * 18f)), (ui.w - (if (p.f == 3) 48f else 254f) * u) / plain); val w = plain * s; val left = 230f * u; val x = if (p.f == 3) (ui.w - w) / 2 else (at.x * ui.w - w / 2).coerceIn(left, max(left, ui.w - w - 24f * u))
-            var y = if (p.f == 3) ui.h * 0.83f else (at.y * ui.h + 60f * u * q).coerceIn(ui.h * 0.2f, ui.h * 0.80f); val tall = f.capHeight * p.size + 22f * u
-            for (n in 0 until 8) { val k = (0 until taken).firstOrNull { x < spots[it * 4] + spots[it * 4 + 2] && x + w > spots[it * 4] && y - tall < spots[it * 4 + 1] + spots[it * 4 + 3] && y > spots[it * 4 + 1] } ?: break; y = spots[k * 4 + 1] + spots[k * 4 + 3] + tall }
-            take(x, y - tall, w, tall); ui.text(p.text, f, x, y, w, Align.left, p.r, p.g, p.b, a, s)
+    private fun hud() {
+        val u = ui.u; val d = 116f * u
+        ui.center(num(shownScore.toLong()), ui.huge, ui.top + 4f * u, scale = 1f + 0.10f * hopp)
+        // the one meter: how full the sky is
+        val bw = 520f * u; val x = (ui.w - bw) / 2; val y = ui.top - 210f * u; val n = sim.sky.size; val full = if (sim.big) sim.giant / Tuning.GIANT else n / sim.goal.toFloat(); val c = if (sim.big) rainbow[(clock * 14f).toInt() % 7] else if (full > 0.74f) 0xFF7FC0 else looking.button[0]; val hop = 4f * u * skyHop
+        ui.meter(x - hop, y - hop, bw + 2 * hop, 46f * u + 2 * hop, full, c)
+        ui.text(if (sim.big) "GIANT!" else "$n / ${sim.goal} in the air", ui.small, x, y + 23f * u + ui.small.capHeight / 2, bw, Align.center, 1f, 1f, 1f, 1f, 1f + 0.12f * skyHop)
+        for (p in pops) {
+            val q = p.age / p.life; val a = min(1f, (1f - q) * 4f); val f = when (p.big) { 0 -> ui.big; 1 -> ui.big; else -> ui.huge }; val s0 = p.size * (1f + 0.7f * exp(-p.age * 16f)); val plain = ui.width(p.text, f)
+            if (p.seat == 2) { val s = min(s0, (ui.w - 60f * u) / plain); ui.center(p.text, f, ui.h * 0.74f, p.r, p.g, p.b, a, s); continue }
+            renderer.spot(p.x, p.y, 0f, at); if (at.z > 1f) continue; val s = min(s0, (ui.w - 90f * u) / plain); val w = plain * s
+            ui.text(p.text, f, (at.x * ui.w - w / 2).coerceIn(36f * u, max(36f * u, ui.w - w - 36f * u)), (at.y * ui.h + 90f * u * q).coerceIn(ui.h * 0.18f, ui.h * 0.80f), w, Align.left, p.r, p.g, p.b, a, s)
         }
-        ui.center(num(shownScore.toLong()), ui.huge, ui.top - 6f * u)
-        if (sim.multiplier > 1) ui.center("×${sim.multiplier}", ui.big, ui.top - 112f * u, 1f, 0.84f, 0.35f)
-        // four lamps: perfect slams in a row, then the big one
-        val n = Tuning.STREAK; val g = 46f * u; if (sim.perfects > 0) for (i in 0 until n) { val on = i < sim.perfects; val s = (if (on) 26f else 18f) * u; ui.panel(ui.w / 2 + (i - (n - 1) / 2f) * g - s / 2, ui.top - 196f * u - s / 2, s, s, s, if (on) 0.5f else 0.1f, if (on) 0.95f else 0.1f, if (on) 1f else 0.2f, 1f, 0.6f, 0.95f, 1f, 0.9f, 2f * u, if (on) 14f * u else 0f) }
-        if (sim.novaReady) ui.center("NEXT PERFECT IS HUGE", ui.small, ui.top - 222f * u, 0.6f, 0.97f, 1f, 0.75f + 0.25f * sin(clock * 9f), 0.95f)
-        gauge()
-        if (!sim.dead && ui.round(ui.w - d - 32f * u, ui.top - d, d, 0)) hold()
-        words(dt)
+        if (!sim.dead && ui.round(ui.w - d - 36f * u, ui.top - d, d, 0)) hold()
+        val l = lesson(); val y1 = ui.h * 0.245f
+        if (l in 0f..0.17f) ui.center("TAP!", ui.title, y1 + 90f * u, 1f, 0.89f, 0.30f, 1f, 1f + 0.08f * sin(clock * 24f))
+        else if (l >= 0f) { val t = if (sim.slams == 0) "Fly close to the building" else "Closer is better"; ui.center(t, ui.big, y1 + 40f * u, scale = min(1f, (ui.w - 70f * u) / (ui.width(t, ui.big) + 1f))) }
     }
-
-    private val spots = FloatArray(12 * 4); private var taken = 0
-    private fun take(x: Float, y: Float, w: Float, h: Float) { if (taken >= 12) return; val k = taken++ * 4; spots[k] = x; spots[k + 1] = y; spots[k + 2] = w; spots[k + 3] = h }
-
-    /** The wave against what the next tower asks for: the one number that decides whether you live. */
-    private fun gauge() {
-        val u = ui.u; val gh = min(560f * u, ui.h * 0.28f); val gw = 26f * u; val x = 40f * u; val y = ui.h * 0.50f; val most = 10f
-        val next = sim.things.filter { it.kind == Thing.Kind.TOWER && it.state == Thing.State.STAND && it.x > sim.x }.minByOrNull { it.x }
-        val ok = next == null || fx.enough(sim, next); val k = (sim.waveH / most).coerceIn(0f, 1f)
-        ui.panel(x, y, gw, gh, gw, 0.03f, 0.02f, 0.08f, 0.72f, 1f, 1f, 1f, 0.35f, 2f * u)
-        if (k > 0.02f) ui.panel(x, y, gw, max(gw, gh * k), gw, if (ok) 0.25f else 1f, if (ok) 0.85f else 0.25f, if (ok) 1f else 0.20f, 1f, if (ok) 0.3f else 1f, if (ok) 0.9f else 0.3f, if (ok) 1f else 0.2f, 1f, 0f, 12f * u, 0.6f)
-        if (next != null && next.x - sim.x < 75f) { val ny = y + gh * (next.need / most).coerceIn(0f, 1f); ui.panel(x - 12f * u, ny - 5f * u, gw + 24f * u, 10f * u, 6f * u, if (ok) 0.6f else 1f, if (ok) 1f else 0.35f, if (ok) 1f else 0.30f, 1f, 1f, 1f, 1f, 0f, 0f, 0f); ui.text("tower", ui.small, x + gw + 22f * u, ny + 12f * u, 300f * u, Align.left, if (ok) 0.6f else 1f, if (ok) 1f else 0.5f, if (ok) 1f else 0.45f, 1f, 0.78f) }
-        ui.text("%.1f m".format(java.util.Locale.US, sim.waveH), ui.mid, x - 6f * u, y - 18f * u, 300f * u, Align.left, 1f, 1f, 1f, 0.95f); ui.text("your wave", ui.small, x - 6f * u, y - 62f * u, 300f * u, Align.left, 0.8f, 0.8f, 0.95f, 0.9f, 0.78f)
-    }
-
-    /** One line of help at a time, only while it is news. */
-    private fun words(dt: Float) {
-        val u = ui.u; val y = ui.h * 0.67f; if (sim.dead) return
-        val lesson = save.learned < Save.LESSON
-        if (lesson && sim.slams > 0 && sim.hasWave && sim.mode == Sim.Mode.FALL) {
-            val now = abs(sim.aim) < Tuning.PERFECT * 1.15f
-            if (now) { ui.center("TAP!", ui.title, y + 60f * u, 1f, 0.86f, 0.35f, 1f, 1f + 0.06f * sin(clock * 22f)) }
-            else if (sim.aim < 0f) { ui.center("Wait for the ring", ui.big, y + 50f * u); ui.center("to reach the gold", ui.big, y - 16f * u, 1f, 0.84f, 0.35f) }
-            else ui.center("Too late, tap now", ui.big, y + 20f * u, 1f, 0.6f, 0.5f)
-            return
-        }
-        if (sayFor <= 0f && !lesson) {
-            val t = sim.things.firstOrNull { it.state == Thing.State.STAND && it.x - sim.x in 6f..42f && (it.kind == Thing.Kind.TOWER && save.told and 1 == 0 && !fx.enough(sim, it) && sim.waveX < it.x || it.kind == Thing.Kind.EYE && save.told and 2 == 0) }
-            if (t != null) { if (t.kind == Thing.Kind.TOWER) { save.told = save.told or 1; tell("Red tower: your wave must reach its line", 3.2f, true) } else { save.told = save.told or 2; tell("Mine: slam through it, never just touch it", 3.2f, true) } }
-        }
-        if (sayFor > 0f) { val a = min(1f, sayFor * 3f); val bw = ui.w - 120f * u; val k = min(1f, (bw - 60f * u) / (ui.width(say, ui.mid) + 1f)); ui.panel(60f * u, y - 40f * u, bw, 104f * u, 52f * u, 0.04f, 0.02f, 0.09f, 0.82f * a, if (sayRed) 1f else 0.5f, if (sayRed) 0.35f else 0.9f, if (sayRed) 0.3f else 1f, 0.9f * a, 3f * u); ui.text(say, ui.mid, 60f * u, y + 12f * u + ui.mid.capHeight * k / 2, bw, Align.center, 1f, 1f, 1f, a, k) }
-        val r = Looks.at(sim.distance); if (r != region) { region = r; bigName = 2.4f; audio?.play("region", 0.6f) }
-        if (bigName > 0f) { bigName -= dt; ui.center(Looks.all[r % Looks.all.size].name, ui.big, ui.h * 0.78f, 1f, 1f, 1f, min(1f, min(bigName * 2f, (2.4f - bigName) * 4f)), 1.1f) }
-    }
-    private var bigName = 0f
 
     private fun result() {
-        val u = ui.u; val a = min(1f, since * 4f); val death = sim.death ?: return; val need = sim.killer?.need ?: 0f
-        val why = when (death) {
-            Death.TOWER -> if (sim.lastWave < 0.4f) (if (sim.slams > 1) "Your wave had died out. Keep feeding it." else "There was no wave yet. Tap to slam and make one.") else "It needed a %.1f m wave. Yours reached %.1f m.".format(java.util.Locale.US, need, min(sim.lastWave, need - 0.1f))
-            Death.EYE -> "Slam through mines, or stay clear of them."
-            Death.BUG -> "They only catch you when no wave is ahead."
-        }
-        ui.center(death.word, ui.big, ui.h * 0.83f, 1f, 0.45f, 0.38f, a, min(1f, (ui.w - 80f * u) / (ui.width(death.word, ui.big) + 1f)))
-        ui.center(why, ui.small, ui.h * 0.83f - 84f * u, 0.95f, 0.92f, 1f, a, min(1.1f, (ui.w - 70f * u) / (ui.width(why, ui.small) + 1f)))
-        ui.center(num(shownScore.toLong()), ui.title, ui.h * 0.68f, 1f, 1f, 1f, a, 1.05f)
-        if (newBest) ui.center("NEW BEST", ui.big, ui.h * 0.68f - 170f * u, 1f, 0.84f, 0.35f, a, 1f + 0.05f * sin(clock * 8f)) else ui.center("BEST ${num(save.best)}", ui.mid, ui.h * 0.68f - 170f * u, 0.85f, 0.82f, 1f, a)
-        val rows = listOf("Distance" to "${sim.distance.toInt()} m", "Tallest wave" to "%.1f m".format(java.util.Locale.US, sim.tallest), "Perfect slams" to "${sim.perfectSlams} of ${sim.slams}", "Thrown" to "${sim.thrown}")
-        val bw = 760f * u; val x = (ui.w - bw) / 2; var y = ui.h * 0.68f - 290f * u
-        ui.panel(x, y - 262f * u, bw, 290f * u, 40f * u, 0.05f, 0.03f, 0.11f, 0.80f * a, 1f, 1f, 1f, 0.22f * a, 2f * u)
-        for ((l, r) in rows) { ui.text(l, ui.small, x + 44f * u, y, bw, Align.left, 0.82f, 0.80f, 0.96f, a, 1.05f); ui.text(r, ui.mid, x, y + 3f * u, bw - 44f * u, Align.right, 1f, 1f, 1f, a); y -= 64f * u }
-        val by = ui.h * 0.17f
-        if (ui.primary("AGAIN", x, by, bw, 160f * u, 0.5f + 0.5f * sin(clock * 3.5f)) && since > 0.45f) begin()
-        val half = (bw - 24f * u) / 2; if (ui.secondary("Main menu", x, by - 130f * u, half, 104f * u, ui.small)) menu(); if (ui.secondary("Settings", x + half + 24f * u, by - 130f * u, half, 104f * u, ui.small)) { from = Mode.RESULT; go(Mode.SETTINGS) }
+        val u = ui.u; val a = min(1f, since * 5f); val death = sim.death ?: return
+        val (head, why) = when (death) { Death.SOON -> "TOO EARLY" to "The wave died on the way. Get closer."; Death.LATE -> "CRASH!" to "Slam just before the wall."; Death.NOTHING -> "CRASH!" to "Tap before you reach the wall." }
+        ui.center(head, ui.huge, ui.h * 0.90f, 1f, 0.42f, 0.48f, a, min(0.85f, (ui.w - 80f * u) / (ui.width(head, ui.huge) + 1f))); ui.center(why, ui.mid, ui.h * 0.90f - 128f * u, 1f, 1f, 1f, a, min(1f, (ui.w - 60f * u) / (ui.width(why, ui.mid) + 1f)))
+        val pump = 1f + 0.35f * exp(-since * 9f); ui.center(num(shownScore.toLong()), ui.title, ui.h * 0.735f, 1f, 1f, 1f, a, min(pump, (ui.w - 60f * u) / (ui.width(num(sim.score), ui.title) + 1f)))
+        val y0 = ui.h * 0.735f - 225f * u
+        if (newBest) ui.center("NEW BEST!", ui.big, y0, 1f, 0.89f, 0.30f, a, 1f + 0.06f * sin(clock * 9f)) else if (short in 1..max(20L, save.best / 5)) ui.center("Only ${num(short)} short of your best!", ui.mid, y0 - 6f * u, 1f, 0.89f, 0.30f, a) else ui.center("BEST ${num(save.best)}", ui.mid, y0 - 6f * u, 1f, 1f, 1f, a)
+        val bw = ui.w - 120f * u; val x = 60f * u; var y = y0 - 260f * u; val third = (bw - 40f * u) / 3
+        for ((i, r) in listOf("${sim.most}" to "in the air", "${sim.perfects}" to "perfect", "${sim.skies}" to (if (sim.skies == 1) "sky filled" else "skies filled")).withIndex()) { val cx = x + i * (third + 20f * u); ui.panel(cx, y, third, 160f * u, 40f * u, 0.13f, 0.04f, 0.22f, 0.80f * a); ui.text(r.first, ui.big, cx, y + 138f * u, third, Align.center, 1f, 0.89f, 0.30f, a); ui.text(r.second, ui.small, cx, y + 50f * u, third, Align.center, 1f, 1f, 1f, a, 0.9f) }
+        // what comes next is always in sight, and every run moves it
+        y -= 190f * u; val next = World.all.firstOrNull { it.need > save.thrown }; val got = unlocked
+        if (got != null) { ui.center("NEW WORLD OPEN!", ui.big, y + 118f * u, 0.49f, 1f, 0.69f, a, 1f + 0.05f * sin(clock * 8f)); if (ui.secondary("Play ${got.name}", x + 60f * u, y - 80f * u, bw - 120f * u, 112f * u)) { look(got); begin() } }
+        else if (next != null) { val k = min(1f, since * 1.4f); val have = (wasThrown + (save.thrown - wasThrown) * (1f - (1f - k) * (1f - k))).toInt(); ui.text("Next world: ${next.name}", ui.mid, x, y + 120f * u, bw, Align.center, 1f, 1f, 1f, a, min(1f, bw / (ui.width("Next world: ${next.name}", ui.mid) + 1f))); ui.meter(x + 20f * u, y + 2f * u, bw - 40f * u, 50f * u, have / next.need.toFloat(), next.button[0], a); ui.text("$have / ${next.need} thrown", ui.small, x, y + 27f * u + ui.small.capHeight / 2, bw, Align.center, 1f, 1f, 1f, a) }
+        else ui.text("Most in the air ever: ${save.most}", ui.mid, x, y + 60f * u, bw, Align.center, 1f, 1f, 1f, a)
+        val by = ui.h * 0.155f
+        if (ui.primary("AGAIN", x, by, bw, 190f * u, 0.5f + 0.5f * sin(clock * 3.6f)) && since > 0.45f) begin()
+        val half = (bw - 28f * u) / 2; if (ui.secondary("Worlds", x, by - 168f * u, half, 118f * u)) menu(); if (ui.secondary("Settings", x + half + 28f * u, by - 168f * u, half, 118f * u)) { from = Mode.RESULT; go(Mode.SETTINGS) }
     }
 
     private fun settings() {
-        val u = ui.u; val bw = min(900f * u, ui.w - 80f * u); val x = (ui.w - bw) / 2; val h = 122f * u; var y = ui.top - 260f * u
-        ui.center("SETTINGS", ui.huge, ui.top - 40f * u, 1f, 1f, 1f, 1f, 0.85f)
-        fun row(t: String, n: String, on: Boolean, f: (Boolean) -> Unit) { if (ui.toggle(t, n, on, x, y - h + 60f * u, bw, h)) { f(!on); save.flush() }; y -= h + 16f * u }
-        row("Music", "", save.music) { save.music = it; audio?.musicOn = it }
+        val u = ui.u; val bw = min(900f * u, ui.w - 100f * u); val x = (ui.w - bw) / 2; val h = 132f * u; var y = ui.top - 260f * u
+        ui.center("SETTINGS", ui.huge, ui.top - 20f * u, scale = 0.9f)
+        fun row(t: String, n: String, on: Boolean, f: (Boolean) -> Unit) { if (ui.toggle(t, n, on, x, y - h + 60f * u, bw, h)) { f(!on); save.flush() }; y -= h + 28f * u }
+        row("Music", "", save.music) { save.music = it; audio?.musicOn = it; if (!it) audio?.hush() }
         row("Sounds", "", save.sound) { save.sound = it; audio?.soundOn = it }
         row("Vibration", "", save.buzz) { save.buzz = it; if (it) platform.buzz(30, 1f) }
         row("Screen shake", "", save.shake) { save.shake = it; fx.shakeOn = it }
         row("Show frame rate", "for testing", save.fps) { save.fps = it }
-        y -= 10f * u
-        if (ui.secondary(if (save.learned < Save.LESSON) "The lesson runs next time" else "Teach me again", x, y - 60f * u, bw, 110f * u, ui.small)) { save.learned = 0; save.told = 0; save.flush() }
-        if (ui.secondary(if (copied > 0f) "Copied. Paste it to Claude" else "Copy test report", x, y - 190f * u, bw, 110f * u, ui.small)) { platform.copy(report()); copied = 3f }
+        y -= 6f * u
+        if (ui.secondary(if (save.learned < Save.LESSON) "The lesson runs next time" else "Teach me again", x, y - 60f * u, bw, 116f * u, false)) { save.learned = 0; save.flush() }
+        if (ui.secondary(if (copied > 0f) "Copied. Paste it to Claude" else "Copy test report", x, y - 206f * u, bw, 116f * u, false)) { platform.copy(report()); copied = 3f }
         // right under the list and not at the foot of the screen: there Android lays its own bubble over it after a copy
-        if (ui.primary("DONE", x, max(ui.bottom + 20f * u, y - 390f * u), bw, 140f * u)) go(from)
-        ui.center("Groundwave ${platform.versionName}", ui.small, ui.bottom + 20f * u, 0.6f, 0.6f, 0.8f, 1f, 0.8f)
+        if (ui.primary("DONE", x, max(ui.bottom + 40f * u, y - 410f * u), bw, 160f * u)) go(from)
+        ui.center("Groundwave ${platform.versionName}", ui.small, ui.bottom + 24f * u, 1f, 1f, 1f, 0.8f, 0.8f)
     }
+    /** For tests: goes to a world, open or not. */
+    fun visit(id: String) { save.world = id; look(World.of(id)); fresh() }
     /** For tests: the middle of the button whose name starts with [word]. */
     fun button(word: String) = ui.find(word)
 }

@@ -1,8 +1,8 @@
 # Groundwave
 
-One tap. The ground is a stretched, glowing skin. Slam into it, and the wave you made carries on, throws towers into the sky and clears your way. Slam its back to make it taller. Slam its front and you break it.
+One tap. You fly at a city that stands on jelly. A tap slams you straight down, and the ground throws whatever is just ahead into the sky. The closer you dare to get, the higher it goes, and you shoot through underneath.
 
-An Android game in Kotlin on [libGDX](https://libgdx.com), drawn with its own OpenGL ES 3 light pipeline. This is a first playable: one endless run, made to find out whether the slam and the ride are fun.
+An Android game in Kotlin on [libGDX](https://libgdx.com), drawn with its own OpenGL ES 3 pipeline.
 
 ## Install
 
@@ -12,20 +12,20 @@ Needs Android 8 or newer. The game asks for one permission, vibration, and never
 
 ## How it plays
 
-- **Tap** in the air to slam straight down.
-- **The ring** shows where you would land right now. **The gold field** is the back of the wave, the best place to hit. Tap when they meet.
-- **Perfect** slams make the wave taller and throw you higher. Four in a row load a **tidal slam**.
-- **Towers** carry a line: the height your wave has to reach to throw them. Blue means it will. Red means it won't, and a standing tower ends the run.
-- **Mines** burst when you slam through them and end the run when you only touch them.
-- **The skin** is tighter in some places than in others, so the wave speeds up and slows down and no two waits are the same.
+- **Tap** just before a building. The closer the slam, the more of the city flies and the more it pays.
+- **Too far away** and the wave dies before it gets there. Bigger buildings need you closer. **Too late** and you crash. A tap that comes a hair late still saves you, and is worth the most.
+- **What you threw stays up** as long as your slams keep kicking it. Every slam pays for everything that is in the air.
+- **Fill the sky** and you are a giant for a few seconds: run through everything, then get paid for all of it. Then the light changes and the next sky needs more.
+- **Three worlds**: a toy city, a reef at midnight, and a fever dream. Throwing buildings opens them.
+- **There is no song.** Every slam starts a bar with a drum and a chord, and everything in the air plays a note of it.
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
 | `core/.../sim` | The rules, with no graphics: fixed 120 steps a second, one input. `Ground.kt` is a real wave equation. `Tuning.kt` holds every feel number. |
-| `core/.../gfx` | Camera, sparks, broken pieces and the renderer. `Looks.kt` holds the five skies. |
-| `core/.../audio` | One mixer: four music layers and effects in the same key. |
+| `core/.../gfx` | Camera, splashes, confetti and the renderer. `Worlds.kt` holds the worlds: their houses, colours and hours of the day. |
+| `core/.../audio` | One mixer that plays the music from your slams, note by note. |
 | `assets/shaders` | All shaders. |
 | `android`, `desktop` | The phone app, and the desktop bench. |
 | `tools/make_audio.py` | Makes every sound from scratch. |
@@ -38,6 +38,6 @@ gradle :core:test                   # the rules, checked with bots
 gradle :android:assembleRelease     # needs the Android SDK
 ```
 
-`desktop` also has `Balance` (bots play and print how it went), `Fair` (goes back to just before each death and looks for a way out), `Phase` (what a slam does to a passing wave, by where it lands), `Tour` (presses every button and saves each screen), `Shots` (saves real frames) and `Cost` (what a frame costs).
+`desktop` also has `Balance` (bots play and print how it went), `Tour` (presses every button and saves each screen), `Shots` (saves real frames), `Ends` (the moment a run ends), `Hear` (records what a run sounds like), `Soak` (hours of wild tapping), `Icon` and `Cost` (what a frame costs).
 
-The font is Unbounded, under the SIL Open Font License (`assets/fonts/OFL.txt`).
+The font is Lilita One, under the SIL Open Font License (`assets/fonts/OFL.txt`).

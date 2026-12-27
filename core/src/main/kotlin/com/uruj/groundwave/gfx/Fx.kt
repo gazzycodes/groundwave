@@ -7,9 +7,8 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
-/** Everything that is only for the eye: camera, slow motion, sparks, broken pieces. It never changes the rules. */
+/** Everything that is only for the eye: camera, slow motion, splashes, confetti. It never changes the rules. */
 class Fx {
     var time = 0f; private set
     /** How fast the world runs. Hit-stop and slow motion live here. */
@@ -19,84 +18,91 @@ class Fx {
     private val r = java.util.Random(5)
     private fun rnd(a: Float, b: Float) = a + (b - a) * r.nextFloat()
 
+    var world: World = Toy
+    /** Which hour it is in this world, and the one it is turning into. */
+    var mood = 0f; private var moodTo = 0f
+    val pal = Array(9) { FloatArray(3) }; var night = 0f
+
     // camera
-    var ex = 0f; var ey = 0f; var ez = 0f; var tx = 0f; var ty = 0f; var tz = 0f; var fov = 62f; var roll = 0f
-    private var cy = 5f; private var far = 1f; private var shake = 0f; private var lead = 0f; private var ready = false
+    var ex = 0f; var ey = 0f; var ez = 0f; var tx = 0f; var ty = 0f; var tz = 0f; var fov = 50f; var roll = 0f
+    private var cy = 5f; private var far = 1f; private var shake = 0f; private var ready = false; private var lx = 0f
     /** 0 while playing, 1 in the menu: the camera drifts round you. */
     var menu = 0f
-    /** Under 1 looks closer. For the icon. */
-    var lens = 1f
+    /** A camera set by hand, seen from the ball: where it stands, where it looks, how wide. For the icon. */
+    var stage: FloatArray? = null
     var zoom = 0f; private var zoomTo = 0f
 
-    var heat = 0f; var flash = 0f; val flashColor = floatArrayOf(1f, 1f, 1f); var fringe = 0f; var danger = 0f; var grey = 0f; var ball = 1f; var match = 0f; var show = 0f
-    val ballColor = floatArrayOf(2.6f, 0.95f, 0.30f)
-    var novaGlow = 0f
+    var flash = 0f; val flashColor = floatArrayOf(1f, 1f, 1f); var fringe = 0f; var grey = 0f; var ball = 1f
+    /** The ball's own squash, a spring: over 0 is long, under 0 is flat. */
+    var sq = 0f; private var vsq = 0f; var blink = 0f; var fear = 0f
+    /** The bright column a slam leaves behind: where, from what height, and how fresh. */
+    var beamX = 0f; var beamY = 0f; var beamTo = 0f; var beam = 0f
 
-    class Ring { var x = 0f; var z = 0f; var y = 0f; var r = 0f; var k = 0f; var v = 0f; var fade = 1f }
+    class Ring { var x = 0f; var z = 0f; var y = 0f; var r = 0f; var k = 0f; var v = 0f }
     val rings = Array(4) { Ring() }; private var ringAt = 0
     val burns = Array(4) { Ring() }; private var burnAt = 0
     val shocks = Array(3) { Ring() }; private var shockAt = 0
 
-    // sparks
-    companion object { const val MOST = 1400; const val PIECES = 420; const val TRAIL = 90 }
+    companion object { const val MOST = 700; const val PIECES = 460; const val TRAIL = 54 }
     val sp = FloatArray(MOST * 14); var sparks = 0; private set      // x y z  vx vy vz  size life max  r g b  shape pull
-    val pc = FloatArray(PIECES * 17); var pieces = 0; private set   // x y z vx vy vz  w h d  ax az turn spin  heat life seed kind
-    val trail = FloatArray(TRAIL * 7); var trailAt = 0; var trailN = 0
+    val pc = FloatArray(PIECES * 19); var pieces = 0; private set    // x y z vx vy vz  w h d  ax az turn spin  r g b  life max mesh
+    val trail = FloatArray(TRAIL * 4); var trailAt = 0; var trailN = 0
 
-    private fun spark(x: Float, y: Float, z: Float, vx: Float, vy: Float, vz: Float, size: Float, life: Float, cr: Float, cg: Float, cb: Float, shape: Float = 0f, pull: Float = 1f) {
+    private fun spark(x: Float, y: Float, z: Float, vx: Float, vy: Float, vz: Float, size: Float, life: Float, c: FloatArray, k: Float = 1f, shape: Float = 8f, pull: Float = 1f) {
         val i = (if (sparks < MOST) sparks++ else r.nextInt(MOST)) * 14
-        sp[i] = x; sp[i + 1] = y; sp[i + 2] = z; sp[i + 3] = vx; sp[i + 4] = vy; sp[i + 5] = vz; sp[i + 6] = size; sp[i + 7] = life; sp[i + 8] = life; sp[i + 9] = cr; sp[i + 10] = cg; sp[i + 11] = cb; sp[i + 12] = shape; sp[i + 13] = pull
+        sp[i] = x; sp[i + 1] = y; sp[i + 2] = z; sp[i + 3] = vx; sp[i + 4] = vy; sp[i + 5] = vz; sp[i + 6] = size; sp[i + 7] = life; sp[i + 8] = life; sp[i + 9] = c[0] * k; sp[i + 10] = c[1] * k; sp[i + 11] = c[2] * k; sp[i + 12] = shape; sp[i + 13] = pull
     }
-    private fun piece(x: Float, y: Float, z: Float, vx: Float, vy: Float, vz: Float, w: Float, h: Float, heat: Float, life: Float) {
-        val i = (if (pieces < PIECES) pieces++ else r.nextInt(PIECES)) * 17; val a = rnd(0f, 6.28f)
-        pc[i] = x; pc[i + 1] = y; pc[i + 2] = z; pc[i + 3] = vx; pc[i + 4] = vy; pc[i + 5] = vz; pc[i + 6] = w; pc[i + 7] = h; pc[i + 8] = w * rnd(0.6f, 1.2f); pc[i + 9] = cos(a); pc[i + 10] = sin(a); pc[i + 11] = rnd(0f, 6f); pc[i + 12] = rnd(-9f, 9f); pc[i + 13] = heat; pc[i + 14] = life; pc[i + 15] = r.nextFloat(); pc[i + 16] = 2f
+    private fun piece(x: Float, y: Float, z: Float, vx: Float, vy: Float, vz: Float, w: Float, h: Float, d: Float, c: FloatArray, life: Float, mesh: Int = 0) {
+        val i = (if (pieces < PIECES) pieces++ else r.nextInt(PIECES)) * 19; val a = rnd(0f, 6.28f)
+        pc[i] = x; pc[i + 1] = y; pc[i + 2] = z; pc[i + 3] = vx; pc[i + 4] = vy; pc[i + 5] = vz; pc[i + 6] = w; pc[i + 7] = h; pc[i + 8] = d; pc[i + 9] = cos(a); pc[i + 10] = sin(a); pc[i + 11] = rnd(0f, 6f); pc[i + 12] = rnd(-11f, 11f); pc[i + 13] = c[0]; pc[i + 14] = c[1]; pc[i + 15] = c[2]; pc[i + 16] = life; pc[i + 17] = life; pc[i + 18] = mesh.toFloat()
     }
 
     fun reset(s: Sim) {
         sparks = 0; pieces = 0; trailN = 0; rings.forEach { it.k = 0f }; burns.forEach { it.k = 0f }; shocks.forEach { it.k = 0f }
-        stop = 0f; slow = 0f; ease = 1f; speed = 1f; flash = 0f; danger = 0f; grey = 0f; ball = 1f; zoom = 0f; zoomTo = 0f; shake = 0f; fringe = 0f; ready = false; show = 0f; novaGlow = 0f; camera(s, 0f, 1f)
+        stop = 0f; slow = 0f; ease = 1f; speed = 1f; flash = 0f; grey = 0f; ball = 1f; zoom = 0f; zoomTo = 0f; shake = 0f; fringe = 0f; ready = false; beam = 0f; sq = 0f; vsq = 0f; fear = 0f; mood = 0f; moodTo = 0f; paint(); camera(s, 0f, 1f)
+    }
+    private fun paint() {
+        val m = world.moods; val a = m[mood.toInt() % m.size]; val b = m[(mood.toInt() + 1) % m.size]; val k = (mood - mood.toInt()).let { it * it * (3 - 2 * it) }
+        for (i in pal.indices) for (j in 0..2) pal[i][j] = a.all[i][j] + (b.all[i][j] - a.all[i][j]) * k; night = a.night + (b.night - a.night) * k
     }
 
     fun slowmo(to: Float, secs: Float) { slowTo = to; slow = secs }
     private fun ring(x: Float, z: Float, k: Float, v: Float) { val q = rings[ringAt++ and 3]; q.x = x; q.z = z; q.r = 0.4f; q.k = k; q.v = v }
-    private fun burn(x: Float, z: Float, size: Float, k: Float) { val q = burns[burnAt++ and 3]; q.x = x; q.z = z; q.r = size; q.k = k }
+    private fun burn(x: Float, z: Float, k: Float, v: Float) { val q = burns[burnAt++ and 3]; q.x = x; q.z = z; q.r = 0.3f; q.k = k; q.v = v }
     private fun shock(x: Float, y: Float, z: Float, k: Float, v: Float) { val q = shocks[shockAt++ % 3]; q.x = x; q.y = y; q.z = z; q.r = 0.01f; q.k = k; q.v = v }
-    private fun light(k: Float, a: Float, b: Float, c: Float) { if (k > flash) { flash = k; flashColor[0] = a; flashColor[1] = b; flashColor[2] = c } }
+    private fun light(k: Float, c: FloatArray) { if (k > flash) { flash = k; c.copyInto(flashColor) } }
+
+    /** The colours of a thing, for the crumbs it leaves. */
+    private fun colour(t: Thing?): FloatArray { val m = t?.look as? List<*> ?: return world.paints[r.nextInt(world.paints.size)]; val p = m[r.nextInt(m.size)] as Part; return p.c }
 
     fun on(e: Event, s: Sim) {
-        val f = Looks.all[Looks.at(s.distance) % Looks.all.size]
+        val hot = world.hot; val jelly = pal[6]
         when (e.type) {
+            Ev.DIVE -> { beamX = e.x; beamY = e.y; beamTo = 0f; beam = 1f; vsq += 14f }
             Ev.SLAM -> {
-                val big = e.grade == Grade.NOVA; val good = e.grade == Grade.PERFECT || big || e.grade == Grade.START; val k = if (big) 2f else if (good) 1.25f else if (e.grade == Grade.MISS) 0.55f else 0.8f
-                stop = if (big) 0.16f else if (good) 0.075f else 0.03f
-                shake = max(shake, 0.55f * k); fringe = max(fringe, 0.030f * k); shock(e.x, e.y, 0f, 0.55f * k, 1.05f)
-                ring(e.x, 0f, 0.30f * k, 24f); burn(e.x, 0f, 2.2f + 1.6f * k, min(1.5f, 0.75f * k))
-                val gold = floatArrayOf(3.0f, 1.55f, 0.45f); val col = if (big) floatArrayOf(1.2f, 2.6f, 3.4f) else if (good) gold else floatArrayOf(1.1f, 0.8f, 1.4f)
-                light(if (big) 0.42f else if (good) 0.14f else 0.04f, col[0] * 0.4f, col[1] * 0.4f, col[2] * 0.4f)
-                val n = (70 * k).toInt(); for (i in 0 until n) { val a = rnd(0f, 6.283f); val v = rnd(5f, 24f) * (0.6f + 0.5f * k); val up = rnd(3f, 20f) * (0.6f + 0.4f * k); spark(e.x + cos(a) * 0.6f, e.y - 0.3f, sin(a) * 0.6f, cos(a) * v + s.ground.c * 0.4f, up, sin(a) * v, rnd(0.10f, 0.26f), rnd(0.35f, 1.0f), col[0], col[1], col[2]) }
-                for (i in 0 until (16 * k).toInt()) { val a = rnd(0f, 6.283f); val v = rnd(4f, 13f); spark(e.x, e.y, 0f, cos(a) * v + 6f, rnd(1f, 6f), sin(a) * v, rnd(1.0f, 2.6f), rnd(0.5f, 1.1f), f.high[0] * 0.35f, f.high[1] * 0.35f, f.high[2] * 0.35f, 1f, 0.05f) }
-                if (good) spark(e.x, e.y + 14f, 0f, 0f, 0f, 0f, if (big) 1.5f else 0.9f, 0.34f, col[0] * 0.7f, col[1] * 0.7f, col[2] * 0.7f, 3f, 0f)
-                if (big) { slowmo(0.22f, 0.55f); for (i in 0..2) shock(e.x, e.y, 0f, 0.7f - i * 0.15f, 0.7f + i * 0.5f); zoomTo = -0.18f } else if (good && e.grade != Grade.START) zoomTo = -0.07f
+                val g = e.grade!!; val top = g == Grade.PERFECT || g == Grade.CLUTCH; val k = if (s.big) 1.9f else when (g) { Grade.CLUTCH -> 1.7f; Grade.PERFECT -> 1.35f; Grade.GREAT -> 1f; Grade.OK -> 0.8f; else -> 0.6f }
+                stop = when { s.big -> 0.03f; g == Grade.CLUTCH -> 0.12f; g == Grade.PERFECT -> 0.065f; g == Grade.GREAT -> 0.035f; else -> 0.015f }
+                shake = max(shake, 0.42f * k); fringe = max(fringe, 0.012f * k); shock(e.x, e.y, 0f, 0.42f * k, 1.0f); vsq = -22f; sq = -0.42f
+                ring(e.x, 0f, 0.26f * k, 22f); burn(e.x, 0f, min(1.6f, 0.85f * k), 26f); beamTo = e.y - s.r; beam = 1f; if (top) light(0.045f * k, hot)
+                spark(e.x, e.y - 0.2f, 0f, 0f, 0f, 0f, 1.5f + 1.0f * k, 0.11f, hot, 1f, 12f, 0f)
+                // a crown of jelly: solid drops, not sparks
+                for (i in 0 until (15 * k).toInt()) { val a = rnd(0f, 6.283f); val v = rnd(4f, 13f) * (0.6f + 0.4f * k); val q = rnd(0.18f, 0.62f); piece(e.x + cos(a) * 0.7f, e.y, sin(a) * 0.7f, cos(a) * v, rnd(7f, 19f) * (0.6f + 0.4f * k), sin(a) * v, q, q, q, jelly, rnd(0.6f, 1.2f), 2) }
+                if (g == Grade.CLUTCH) { slowmo(0.16f, 0.42f); zoomTo = -0.22f } else if (g == Grade.PERFECT && !s.big) zoomTo = -0.06f
             }
-            Ev.LAUNCH -> { for (i in 0..22) spark(e.x + rnd(-1f, 1f), e.y, rnd(-1f, 1f), rnd(2f, 14f), rnd(6f, 20f), rnd(-4f, 4f), rnd(0.07f, 0.16f), rnd(0.3f, 0.7f), 2.4f, 1.3f, 0.5f) }
-            Ev.THROW -> { val t = e.thing!!; val lane = t.kind == Thing.Kind.TOWER
-                val n = if (lane) 26 else 3; for (i in 0 until n) spark(e.x + rnd(-1f, 1f), e.y + rnd(0f, 1f), e.z + rnd(-1f, 1f), rnd(4f, 18f), rnd(6f, 22f), rnd(-7f, 7f), rnd(0.08f, 0.2f), rnd(0.4f, 0.9f), f.city[0] * 1.6f, f.city[1] * 1.6f, f.city[2] * 1.6f)
-                if (lane) { shake = max(shake, 0.22f); burn(e.x, 0f, 2f, 0.5f); for (i in 0..4) piece(e.x + rnd(-1f, 1f), e.y + 0.5f, rnd(-1f, 1f), rnd(6f, 20f), rnd(8f, 20f), rnd(-6f, 6f), rnd(0.2f, 0.5f), rnd(0.2f, 0.6f), 1f, 2.2f) } }
-            Ev.SMASH -> { val t = e.thing!!; shake = max(shake, 0.34f); fringe = max(fringe, 0.018f); light(0.05f, 1.2f, 0.9f, 0.6f); stop = max(stop, 0.022f)
-                for (i in 0 until 22) piece(t.x + rnd(-0.8f, 0.8f), t.y + rnd(0f, t.h), rnd(-0.6f, 0.6f), rnd(4f, 30f), rnd(-4f, 18f), rnd(-12f, 10f), rnd(0.25f, 0.75f), rnd(0.25f, 1.0f), 1f, rnd(1.4f, 2.6f))
-                for (i in 0 until 46) spark(e.x, e.y + t.h * 0.4f, 0f, rnd(-4f, 28f), rnd(-8f, 20f), rnd(-14f, 12f), rnd(0.08f, 0.24f), rnd(0.3f, 0.9f), 3.0f, 1.6f, 0.6f); spark(e.x, e.y + t.h * 0.4f, 0f, 0f, 0f, 0f, 4.5f, 0.28f, 1.4f, 0.8f, 0.35f, 2f, -1f) }
-            Ev.LAND -> { val t = e.thing!!; if (abs(e.x - s.x) < 60f) { val lane = t.kind == Thing.Kind.TOWER; if (t.h > 3.5f || lane) ring(e.x, e.z, 0.12f, 14f)
-                val n = if (lane) 9 else if (e.z < 26f) 3 else 1; for (i in 0 until n) piece(e.x + rnd(-1f, 1f), e.y + 0.4f, e.z + rnd(-1f, 1f), rnd(-3f, 14f), rnd(4f, 14f), rnd(-6f, 6f), rnd(0.2f, 0.6f), rnd(0.2f, 0.8f), 0.8f, rnd(1.0f, 1.9f))
-                spark(e.x, e.y + 0.6f, e.z, 0f, 1f, 0f, rnd(1.4f, 2.6f), 0.7f, f.high[0] * 0.3f, f.high[1] * 0.3f, f.high[2] * 0.3f, 1f, 0f); for (i in 0..3) spark(e.x, e.y + 0.3f, e.z, rnd(-7f, 12f), rnd(4f, 14f), rnd(-7f, 7f), rnd(0.07f, 0.17f), rnd(0.3f, 0.8f), f.city[0] * 1.8f, f.city[1] * 1.8f, f.city[2] * 1.8f) } }
-            Ev.SWARM -> for (i in 0..7) spark(e.x, e.y + 0.5f, e.z, rnd(0f, 14f), rnd(5f, 17f), rnd(-5f, 5f), rnd(0.08f, 0.16f), rnd(0.3f, 0.7f), 3f, 0.2f, 0.2f)
-            Ev.KILL -> { shake = max(shake, 0.5f); stop = max(stop, 0.06f); light(0.25f, 1.6f, 0.3f, 0.3f); shock(e.x, e.y, 0f, 0.6f, 1f); for (i in 0..70) { val a = rnd(0f, 6.283f); val b = rnd(-1.5f, 1.5f); val v = rnd(6f, 26f); spark(e.x, e.y, 0f, cos(a) * cos(b) * v + 8f, sin(b) * v, sin(a) * cos(b) * v, rnd(0.1f, 0.26f), rnd(0.4f, 1.0f), 3.4f, 0.35f, 0.25f) }; for (i in 0..12) piece(e.x, e.y, 0f, rnd(-4f, 24f), rnd(-6f, 14f), rnd(-9f, 9f), rnd(0.15f, 0.4f), rnd(0.2f, 0.7f), 1f, 1.8f) }
-            Ev.BOUNCE -> { shake = max(shake, 0.12f); ring(e.x, 0f, 0.10f, 12f); for (i in 0..10) spark(e.x, e.y - 0.4f, 0f, rnd(-5f, 12f), rnd(2f, 8f), rnd(-5f, 5f), rnd(0.07f, 0.14f), rnd(0.3f, 0.5f), 0.7f, 0.7f, 1.2f) }
-            Ev.NOVA_READY -> { light(0.12f, 0.3f, 1.2f, 1.6f); spark(e.x, e.y, 0f, 0f, 0f, 0f, 2f, 0.32f, 0.4f, 1.3f, 1.8f, 2f, -1f) }
-            Ev.NEAR -> for (i in 0..14) spark(e.x, e.y - 0.6f, 0f, rnd(-2f, 12f), rnd(-2f, 9f), rnd(-6f, 6f), rnd(0.06f, 0.13f), rnd(0.3f, 0.6f), 0.6f, 2.2f, 2.8f)
-            Ev.DIE -> { shake = 1.5f; stop = 0.10f; slowmo(0.16f, 0.9f); light(0.22f, 2.2f, 0.5f, 0.3f); fringe = 0.08f; shock(e.x, e.y, 0f, 1.1f, 0.8f); zoomTo = -0.40f; ball = 0f; val eye = e.thing?.takeIf { it.kind == Thing.Kind.EYE }; val m = if (eye != null) 0.45f else 1f          // a mine must stay in view inside its own blast
-                if (eye != null) spark(eye.x, eye.y, 0f, 0f, 0f, 0f, 2.6f, 1.5f, 2.2f, 0.12f, 0.12f, 2f, 0f)
-                for (i in 0 until (if (eye != null) 55 else 151)) { val a = rnd(0f, 6.283f); val b = rnd(-1.5f, 1.5f); val v = rnd(4f, 30f); spark(e.x, e.y, 0f, cos(a) * cos(b) * v - 3f, sin(b) * v + 5f, sin(a) * cos(b) * v, rnd(0.1f, 0.34f), rnd(0.5f, 1.5f), 3.6f * m, 1.4f * m, 0.4f * m) }; for (i in 0..7) spark(e.x, e.y, 0f, rnd(-4f, 4f), rnd(-2f, 6f), rnd(-4f, 4f), rnd(1.5f, 3.5f), rnd(0.7f, 1.4f), 1.1f * m, 0.35f * m, 0.15f * m, 1f, 0f) }
-            Ev.REGION -> {}
+            Ev.THROW, Ev.JOIN -> { val t = e.thing!!; val lane = e.type == Ev.THROW; if (lane) { shake = max(shake, 0.20f); ring(e.x, e.z, 0.14f, 16f) }
+                for (i in 0 until (if (lane) 11 else 4)) { val q = rnd(0.16f, 0.42f); piece(e.x + rnd(-1f, 1f), e.y + 0.3f, e.z + rnd(-1f, 1f), rnd(-3f, 10f), rnd(6f, 17f), rnd(-7f, 7f), q, q * rnd(0.5f, 1.4f), q, colour(t), rnd(0.8f, 1.5f)) }
+                for (i in 0 until (if (lane) 4 else 2)) spark(e.x + rnd(-1.2f, 1.2f), e.y + 0.4f, e.z + rnd(1.8f, 3.6f), rnd(-3f, 3f), rnd(0f, 3f), rnd(0f, 5f), rnd(0.5f, 1.0f), rnd(0.25f, 0.5f), World.WHITE, 1.5f, 9f, 0.04f) }
+            Ev.KICK -> {}
+            Ev.ROCK -> {}
+            Ev.BOUNCE -> { ring(e.x, e.z, 0.10f, 12f); for (i in 0..4) { val q = rnd(0.12f, 0.32f); piece(e.x + rnd(-1f, 1f), e.y + 0.2f, e.z + rnd(-1f, 1f), rnd(-4f, 8f), rnd(4f, 10f), rnd(-5f, 5f), q, q, q, jelly, 0.7f, 2) } }
+            Ev.LOST -> { if (abs(e.x - s.x) < 45f) { ring(e.x, e.z, 0.12f, 12f); val c = e.thing; for (i in 0 until 9) { val q = rnd(0.25f, 0.75f); piece(e.x + rnd(-1.2f, 1.2f), e.y + rnd(0.3f, 2f), e.z + rnd(-1.2f, 1.2f), rnd(-7f, 9f), rnd(4f, 13f), rnd(-7f, 7f), q, q * rnd(0.5f, 1.5f), q, colour(c), rnd(1.0f, 1.9f)) }; for (i in 0..2) spark(e.x + rnd(-1f, 1f), e.y + 0.6f, e.z, rnd(-2f, 2f), rnd(1f, 3f), 0f, rnd(1.0f, 1.9f), 0.6f, World.WHITE, 1.5f, 9f, 0.03f) } }
+            Ev.WALL -> { vsq = -8f; stop = 0f; slowmo(0.22f, 0.10f); fear = 1f }
+            Ev.GIANT -> { light(0.35f, hot); shock(e.x, e.y, 0f, 0.9f, 0.9f); shake = max(shake, 0.8f); slowmo(0.25f, 0.45f); zoomTo = 0.30f; vsq = 16f; moodTo += 1f; for (i in 0 until 60) { val a = rnd(0f, 6.283f); val v = rnd(5f, 26f); val q = rnd(0.15f, 0.4f); piece(e.x, e.y, 0f, cos(a) * v, rnd(-2f, 22f), sin(a) * v, q, 0.06f, q * 0.7f, colour(null), rnd(1.2f, 2.2f)) }; spark(e.x, e.y, 0f, 0f, 0f, 0f, 4.2f, 0.18f, hot, 1f, 12f, 0f) }
+            Ev.BURST -> { val t = e.thing; val sky = e.k > 0.5f; if (!sky) { shake = max(shake, 0.4f); stop = max(stop, 0.02f) }; spark(e.x, e.y, e.z, 0f, 0f, 0f, if (sky) 2.1f else 2.2f, if (sky) rnd(0.14f, 0.30f) else 0.16f, if (sky) colour(t) else hot, if (sky) 2.4f else 1f, 12f, 0f)
+                for (i in 0 until (if (sky) 9 else 14)) { val a = rnd(0f, 6.283f); val b = rnd(-1.2f, 1.5f); val v = rnd(5f, 19f); val q = rnd(0.16f, 0.5f); piece(e.x, e.y, e.z, cos(a) * cos(b) * v + 5f, sin(b) * v + 4f, sin(a) * cos(b) * v, q, q * rnd(0.2f, 1.2f), q, colour(t), rnd(0.9f, 1.8f)) } }
+            Ev.CASH -> { light(0.30f, hot); shock(e.x, e.y + 4f, 0f, 1.0f, 0.8f); shake = max(shake, 0.9f); slowmo(0.30f, 0.35f); zoomTo = -0.10f; burn(e.x, 0f, 1.6f, 40f) }
+            Ev.DIE -> { shake = 1.2f; stop = 0.09f; slowmo(0.22f, 0.7f); light(0.16f, hot); fringe = 0.03f; shock(e.x, e.y, 0f, 0.9f, 0.8f); zoomTo = -0.30f; ball = 0f; spark(e.x, e.y, 0f, 0f, 0f, 0f, 2.4f, 0.13f, hot, 1f, 12f, 0f)
+                for (i in 0 until 34) { val a = rnd(0f, 6.283f); val v = rnd(3f, 17f); val q = rnd(0.12f, 0.46f); piece(e.x - 0.3f, e.y, 0f, -abs(cos(a)) * v, sin(a) * v + 4f, rnd(-9f, 9f), q, q, q, world.ball, rnd(1.0f, 2.0f), 2) } }
         }
     }
 
@@ -104,60 +110,51 @@ class Fx {
     fun update(s: Sim, real: Float, dt: Float) {
         time += dt; if (time > 3600f) time -= 3600f
         if (stop > 0f) stop -= real
-        if (slow > 0f) slow -= real else zoomTo *= exp(-real * 3f)
-        ease += ((if (slow > 0f) slowTo else 1f) - ease) * (1f - exp(-real * (if (slow > 0f) 22f else 5f)))
-        speed = if (stop > 0f) 0.02f else ease
-        zoom += (zoomTo - zoom) * (1f - exp(-real * 7f)); if (!s.dead) zoomTo *= exp(-real * 2.2f)
-        shake *= exp(-real * 6.0f); flash *= exp(-real * 7f); fringe *= exp(-real * 5f); if (flash < 0.002f) flash = 0f; if (fringe < 0.0004f) fringe = 0f
+        if (slow > 0f) slow -= real
+        ease += ((if (slow > 0f) slowTo else 1f) - ease) * (1f - exp(-real * (if (slow > 0f) 26f else 7f)))
+        speed = if (stop > 0f) 0.03f else ease
+        zoom += (zoomTo - zoom) * (1f - exp(-real * 7f)); if (!s.dead) { if (s.big) zoomTo += (0.24f - zoomTo) * (1f - exp(-real * 3f)) else zoomTo *= exp(-real * 2.4f) }
+        shake *= exp(-real * 7f); flash *= exp(-real * 8f); fringe *= exp(-real * 6f); if (flash < 0.002f) flash = 0f; if (fringe < 0.0004f) fringe = 0f
         for (q in rings) if (q.k > 0f) { q.r += q.v * dt; q.k *= exp(-dt * 2.3f); if (q.k < 0.004f) q.k = 0f }
-        for (q in burns) if (q.k > 0f) { q.k *= exp(-dt * 1.5f); if (q.k < 0.01f) q.k = 0f }
+        for (q in burns) if (q.k > 0f) { q.r += q.v * dt; q.k *= exp(-dt * 3.0f); if (q.k < 0.02f) q.k = 0f }
         for (q in shocks) if (q.k > 0f) { q.r += q.v * real; q.k *= exp(-real * 3.6f); if (q.k < 0.01f || q.r > 2.2f) q.k = 0f }
-        heat += ((min(1f, s.streak / 8f)) - heat) * (1f - exp(-real * 2f))
-        // danger: something ahead that will not move, and little time left
-        var d = 0f; if (!s.dead) for (t in s.things) if (t.kind == Thing.Kind.TOWER && t.state == Thing.State.STAND && t.x > s.x && t.x - s.x < 20f && s.waveX < t.x && !enough(s, t)) d = max(d, 1f - (t.x - s.x) / 20f); danger += (d * 0.30f - danger) * (1f - exp(-real * 6f))
-        grey += ((if (s.dead) 0.55f else 0f) - grey) * (1f - exp(-real * 3f))
-        val on = !s.dead && s.hasWave && s.mode == Sim.Mode.FALL && s.slams > 0; show += ((if (on) 1f else 0f) - show) * (1f - exp(-real * 14f))
-        match += ((if (on && abs(s.aim) < Tuning.PERFECT) 1f else 0f) - match) * (1f - exp(-real * 30f)); novaGlow += ((if (s.novaReady) 1f else 0f) - novaGlow) * (1f - exp(-real * 6f))
+        if (beam > 0f && s.mode != Sim.Mode.SLAM) beam -= dt * 5.5f; if (beam < 0f) beam = 0f
+        vsq += (-260f * sq - 13f * vsq) * dt; sq = (sq + vsq * dt).coerceIn(-0.5f, 0.7f)
+        blink -= dt; if (blink < -2.6f - 2f * sin(time * 1.3f)) blink = 0.13f
+        // it sees the wall coming
+        val t = s.next(); val f = if (s.dead || s.big || t == null || s.mode != Sim.Mode.FLY) 0f else 1f - (s.gap(t) / (s.vx + 0.1f) / 0.30f).coerceIn(0f, 1f); fear += (f - fear) * (1f - exp(-real * 18f))
+        grey += ((if (s.dead) 0.12f else 0f) - grey) * (1f - exp(-real * 3f)); mood = min(moodTo, mood + real * 0.7f); paint()
         move(dt, s)
     }
-
-    /** Whether the wave you ride is tall enough for a tower, counting what it loses on the way. */
-    fun enough(s: Sim, t: Thing): Boolean { if (!s.hasWave || t.x < s.waveX - 1f) return false; val secs = (t.x - s.waveX) / s.ground.c; return s.waveH * exp(-secs / 4.4f) > t.need }
 
     private fun move(dt: Float, s: Sim) {
         var i = 0
         while (i < sparks) { val k = i * 14; sp[k + 7] -= dt; if (sp[k + 7] <= 0f) { sparks--; System.arraycopy(sp, sparks * 14, sp, k, 14); continue }
-            val pull = sp[k + 13]; if (pull < 0f) { sp[k + 6] += dt * 22f } else { sp[k + 4] -= 22f * pull * dt; val drag = exp(-dt * 0.9f); sp[k + 3] *= drag; sp[k + 5] *= drag; if (sp[k + 12] == 1f) sp[k + 6] += dt * 1.8f }
-            sp[k] += sp[k + 3] * dt; sp[k + 1] += sp[k + 4] * dt; sp[k + 2] += sp[k + 5] * dt
-            if (pull > 0.5f && sp[k + 4] < 0f) { val g = s.floor(sp[k], sp[k + 2]); if (sp[k + 1] < g + 0.05f) { sp[k + 1] = g + 0.05f; sp[k + 4] *= -0.45f; sp[k + 7] -= 0.08f } }
-            i++ }
+            val pull = sp[k + 13]; sp[k + 4] -= 22f * pull * dt; val drag = exp(-dt * 2f); sp[k + 3] *= drag; sp[k + 5] *= drag; if (sp[k + 12] == 9f) sp[k + 6] += dt * 1.5f
+            sp[k] += sp[k + 3] * dt; sp[k + 1] += sp[k + 4] * dt; sp[k + 2] += sp[k + 5] * dt; i++ }
         i = 0
-        while (i < pieces) { val k = i * 17; pc[k + 14] -= dt; if (pc[k + 14] <= 0f || pc[k] < s.x - 26f) { pieces--; System.arraycopy(pc, pieces * 17, pc, k, 17); continue }
-            pc[k + 4] -= 24f * dt; pc[k] += pc[k + 3] * dt; pc[k + 1] += pc[k + 4] * dt; pc[k + 2] += pc[k + 5] * dt; pc[k + 11] += pc[k + 12] * dt; pc[k + 13] *= exp(-dt * 0.9f)
-            val g = s.floor(pc[k], pc[k + 2]); if (pc[k + 1] < g + pc[k + 6] * 0.3f) { pc[k + 1] = g + pc[k + 6] * 0.3f; pc[k + 4] = abs(pc[k + 4]) * 0.42f; pc[k + 3] *= 0.7f; pc[k + 5] *= 0.7f; pc[k + 12] *= 0.6f }
+        while (i < pieces) { val k = i * 19; pc[k + 16] -= dt; if (pc[k + 16] <= 0f || pc[k] < s.x - 26f) { pieces--; System.arraycopy(pc, pieces * 19, pc, k, 19); continue }
+            val thin = pc[k + 7] < 0.1f; pc[k + 4] -= (if (thin) 9f else 24f) * dt; if (thin) { val d = exp(-dt * 1.6f); pc[k + 3] *= d; pc[k + 4] *= d; pc[k + 5] *= d }
+            pc[k] += pc[k + 3] * dt; pc[k + 1] += pc[k + 4] * dt; pc[k + 2] += pc[k + 5] * dt; pc[k + 11] += pc[k + 12] * dt
+            val g = s.floor(pc[k], pc[k + 2]) + pc[k + 7] * 0.4f; if (pc[k + 1] < g && pc[k + 4] < 0f) { if (pc[k + 18] == 2f) pc[k + 16] = min(pc[k + 16], 0.08f); pc[k + 1] = g; pc[k + 4] = abs(pc[k + 4]) * 0.52f; pc[k + 3] *= 0.7f; pc[k + 5] *= 0.7f; pc[k + 12] *= 0.6f }
             i++ }
     }
 
     /** Once for every step of the rules. */
-    fun afterStep(s: Sim) {
-        val k = trailAt * 7; val hot = when (s.mode) { Sim.Mode.SLAM -> 1.6f; Sim.Mode.CONTACT -> 0.25f; else -> 0.62f }
-        trail[k] = s.x; trail[k + 1] = s.y; trail[k + 2] = 0f; trail[k + 3] = hot
-        val h = heat; trail[k + 4] = 2.3f - 1.6f * novaGlow; trail[k + 5] = 0.62f + 0.35f * h + 0.9f * novaGlow; trail[k + 6] = 0.22f + 0.9f * h * h + 2.0f * novaGlow
-        trailAt = (trailAt + 1) % TRAIL; if (trailN < TRAIL) trailN++
-        if (s.mode == Sim.Mode.SLAM) for (i in 0..1) spark(s.x + rnd(-0.4f, 0.4f), s.y + rnd(0f, 1.5f), rnd(-0.4f, 0.4f), s.vx * 0.4f + rnd(-3f, 3f), rnd(-12f, 6f), rnd(-3f, 3f), rnd(0.08f, 0.2f), rnd(0.2f, 0.5f), 3.2f, 1.5f, 0.5f)
-        else if (r.nextInt(3) == 0 && s.mode == Sim.Mode.FALL) spark(s.x, s.y, 0f, s.vx * 0.5f + rnd(-2f, 2f), rnd(-3f, 3f), rnd(-2f, 2f), rnd(0.05f, 0.12f), rnd(0.3f, 0.7f), trail[k + 4], trail[k + 5], trail[k + 6], 0f, 0.3f)
-    }
+    fun afterStep(s: Sim) { val k = trailAt * 4; trail[k] = s.x; trail[k + 1] = s.y; trail[k + 2] = 0f; trail[k + 3] = s.r; trailAt = (trailAt + 1) % TRAIL; if (trailN < TRAIL) trailN++ }
 
     /** [bx] is where the ball is drawn. */
     fun camera(s: Sim, real: Float, tall: Float, bx: Float = s.x, by: Float = s.y) {
-        val ground = s.ground.height(bx); val top = max(by, max(s.waveH * 0.55f, 0f))
-        if (!ready) { cy = by; far = 1f; ready = true }
-        cy += (by * 0.42f + ground * 0.15f - cy) * (1f - exp(-real * 5.5f)); val want = 1f + 0.018f * top + 0.012f * s.waveH; far += (want - far) * (1f - exp(-real * 2.6f))
-        val yaw = 0.95f + menu * (0.25f * sin(time * 0.21f) - 0.20f); val pitch = 0.37f + 0.05f * menu; val d = 27.5f * far * (1f + zoom) * (1f - 0.12f * menu)
-        tx = bx + 7.2f * (1f - menu * 0.5f) * (1f + 1.6f * min(0f, zoom)); ty = cy + 2.3f * (1f + 1.5f * min(0f, zoom)); tz = 2.0f * (1f + min(0f, zoom) * 2f)
+        stage?.let { c -> ex = bx + c[0]; ey = by + c[1]; ez = c[2]; tx = bx + c[3]; ty = by + c[4]; tz = c[5]; fov = c[6]; roll = 0f; return }
+        if (!ready) { cy = by; far = 1f; lx = bx; ready = true }
+        // the picture runs on smoothly while a slam stops you for a moment
+        lx += (bx - lx) * (1f - exp(-real * 11f)); if (abs(bx - lx) > 6f) lx = bx - 6f * (if (bx > lx) 1 else -1)
+        cy += (by * 0.30f + 3.6f - cy) * (1f - exp(-real * 5f)); val want = 1f + 0.010f * min(26f, s.sky.size.toFloat()); far += (want - far) * (1f - exp(-real * 1.6f))
+        val yaw = 0.82f + menu * (0.35f * sin(time * 0.17f) - 0.10f); val pitch = 0.27f + 0.03f * menu; val d = 36f * far * (1f + zoom) * (1f - 0.10f * menu); val near = 1f + 1.6f * min(0f, zoom)
+        tx = lx + (6.6f - 4.6f * menu) * near; ty = cy + (5.2f - 6.4f * menu) * near; tz = 1.6f * near
         ex = tx - sin(yaw) * cos(pitch) * d; ey = ty + sin(pitch) * d; ez = tz - cos(yaw) * cos(pitch) * d
-        roll = 0f; fov = (if (tall > 1.9f) 58f else 54f) * (1f + 0.05f * heat) * lens
-        if (shakeOn && shake > 0.002f) { val t = time * 47f + (1f - speed) * 9f; val k = shake * 0.55f; val a = sin(t * 1.3f) * k; val b = sin(t * 1.9f + 1f) * k; ex += a; ey += b; tx += a * 0.6f; ty += b * 0.6f; roll = sin(t) * k * 1.4f }
+        roll = 0f; fov = (if (tall > 1.9f) 52f else 46f)
+        if (shakeOn && shake > 0.002f) { val t = time * 47f + (1f - speed) * 9f; val k = shake * 0.55f; val a = sin(t * 1.3f) * k; val b = sin(t * 1.9f + 1f) * k; ex += a; ey += b; tx += a * 0.6f; ty += b * 0.6f; roll = sin(t) * k * 1.2f }
         val g = s.floor(ex, ez) + 1.6f; if (ey < g) ey = g
     }
 }

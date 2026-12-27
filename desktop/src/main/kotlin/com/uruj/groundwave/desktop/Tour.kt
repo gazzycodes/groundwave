@@ -18,15 +18,15 @@ object Tour {
             fun want(m: Mode, what: String) { if (mode != m) { println("WRONG after $what: $mode, wanted $m"); bad++ } }
             override fun render() {
                 val w = Gdx.graphics.width / 2f; val h = Gdx.graphics.height / 2f
-                run(1f); shot("title"); press("settings"); want(Mode.SETTINGS, "gear"); run(0.2f); shot("settings"); press("Music"); press("Music"); press("Vibration"); press("Vibration"); press("Show frame"); press("Show frame"); press("Copy"); shot("copied"); press("DONE"); want(Mode.TITLE, "done")
-                press("TAP TO"); want(Mode.PLAY, "tap to drop"); run(0.8f); shot("lesson_wait"); run(3f) { sim.hasWave && sim.aim > -0.3f }; shot("lesson_tap"); finger(w, h); if (sim.mode != Sim.Mode.SLAM && sim.mode != Sim.Mode.CONTACT) { println("TAP DID NOTHING"); bad++ }; run(0.45f); shot("lesson_perfect")
+                run(1f); shot("title"); run(3f); shot("title_later"); press("next"); run(1.0f); shot("title_locked"); val was = mode; finger(w, h * 1.2f); want(was, "tap on a locked world"); press("previous"); press("settings"); want(Mode.SETTINGS, "gear"); run(0.2f); shot("settings"); press("Music"); press("Music"); press("Vibration"); press("Vibration"); press("Show frame"); press("Show frame"); press("Copy"); shot("copied"); press("DONE"); want(Mode.TITLE, "done")
+                press("PLAY"); want(Mode.PLAY, "play"); run(0.9f); shot("lesson_wait"); run(3f) { sim.next()?.let { sim.gap(it) < 2.0f } ?: false }; shot("lesson_tap"); finger(w, h); if (sim.mode == Sim.Mode.FLY && sim.slams == 0) { println("TAP DID NOTHING"); bad++ }; run(0.30f); shot("lesson_hit")
                 press("pause"); want(Mode.PAUSE, "pause"); run(0.3f); shot("paused"); press("Settings"); press("DONE"); want(Mode.PAUSE, "back to pause"); press("RESUME"); want(Mode.PLAY, "resume")
-                useBot(Bot(3, 0.02f)); run(14f) { sim.dead }; shot("play"); watchFor(Grade.NOVA, 60f); run(0.10f); shot("tidal"); run(0.5f); shot("tidal_after"); useBot(null)
-                run(12f) { sim.dead }; run(0.5f); shot("dying"); run(3f) { mode == Mode.RESULT }; run(0.6f); want(Mode.RESULT, "death"); shot("result"); finger(w, h * 1.2f); want(Mode.PLAY, "tap on the result")
-                run(8f) { mode == Mode.RESULT }; run(1f); shot("result_again"); press("Main menu"); want(Mode.TITLE, "main menu"); run(0.5f); shot("title_best")
+                useBot(Bot(3, 0.012f)); run(6f) { sim.dead }; shot("play"); run(40f) { sim.big || sim.dead }; run(0.35f); shot("sky_full"); run(2.0f); shot("giant"); run(8f) { !sim.big }; run(0.12f); shot("cash"); run(5f) { sim.dead }; shot("play_two"); useBot(null)
+                run(12f) { sim.dead }; run(0.25f); shot("dying"); run(3f) { mode == Mode.RESULT }; run(1.2f); want(Mode.RESULT, "death"); shot("result"); finger(w, h * 0.9f); want(Mode.PLAY, "tap on the result")
+                run(8f) { mode == Mode.RESULT }; run(1f); shot("result_again"); press("Worlds"); want(Mode.TITLE, "worlds"); run(0.5f); shot("title_best")
+                save.thrown = 119; press("PLAY"); useBot(Bot(3, 0.02f)); run(7f) { sim.dead }; useBot(null); run(9f) { mode == Mode.RESULT }; run(0.8f); shot("new_world"); press("Play MID"); want(Mode.PLAY, "play the new world"); if (looking.id != "reef") { println("WRONG WORLD"); bad++ }; run(1f); shot("new_world_play")
                 println(if (bad == 0) "TOUR CLEAN" else "TOUR: $bad WRONG"); Gdx.app.exit()
             }
-            fun watchFor(g: Grade, s: Float) { var got = false; watch = { if (it.type == Ev.SLAM && it.grade == g) got = true; if (it.type == Ev.DIE && !got) println("died before $g") }; run(s) { got || sim.dead }; watch = null }
         }, Shots.config(a[1].toInt(), a[2].toInt()))
     }
 }

@@ -26,8 +26,9 @@ object Gl {
     fun shader(vert: String, frag: String): ShaderProgram {
         // Drivers may drop an input they find unused. By default libGDX then throws when we set it, so a harmless difference becomes a crash.
         ShaderProgram.pedantic = false
-        val h = head() + "#define NOISE ${Noise.N}.0\n"
-        val p = ShaderProgram(h + Gdx.files.internal("shaders/$vert.vert").readString(), h + Gdx.files.internal("shaders/$frag.frag").readString())
+        val h = head() + "#define NOISE ${Noise.N}.0\n#define CELLS ${com.uruj.groundwave.sim.Tuning.CELLS}\n"
+        fun read(n: String) = Gdx.files.internal("shaders/$n").readString().replace("#include light", Gdx.files.internal("shaders/light.glsl").readString())
+        val p = ShaderProgram(h + read("$vert.vert"), h + read("$frag.frag"))
         if (!p.isCompiled) throw IllegalStateException("shader $vert/$frag: ${p.log}")
         return p
     }

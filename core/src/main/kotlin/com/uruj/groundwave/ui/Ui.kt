@@ -16,12 +16,12 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Text, panels and buttons. Every button is filled or outlined and has a word or a clear icon, so it always looks like one. */
+/** Text, panels and buttons. Every button is a thick piece of plastic with a foot you can see, and it goes down when you press it. */
 class Ui : Disposable {
     var w = 1f; var h = 1f; var u = 1f; var top = 0f; var bottom = 0f
     lateinit var title: BitmapFont; lateinit var huge: BitmapFont; lateinit var big: BitmapFont; lateinit var mid: BitmapFont; lateinit var small: BitmapFont
     /** For dark words on bright buttons: no edge, or it looks smudged. */
-    lateinit var ink: BitmapFont
+    lateinit var ink: BitmapFont; lateinit var note: BitmapFont
     private val shader = Gl.shader("sprite", "sprite")
     val batch = SpriteBatch(600, shader)
     private val panels = Gl.shader("panel", "panel")
@@ -42,15 +42,15 @@ class Ui : Disposable {
     fun resize(width: Int, height: Int, insetTop: Int, insetBottom: Int) {
         w = width.toFloat(); h = height.toFloat(); u = min(w / 1080f, h / 1900f)
         top = h - insetTop - 34f * u; bottom = insetBottom + 34f * u
-        if (this::title.isInitialized) listOf(title, huge, big, mid, small, ink).forEach { it.dispose() }
-        val b = FreeTypeFontGenerator(Gdx.files.internal("fonts/bold.ttf")); val t = FreeTypeFontGenerator(Gdx.files.internal("fonts/text.ttf"))
-        fun f(g: FreeTypeFontGenerator, size: Float, edge: Float) = g.generateFont(FreeTypeFontGenerator.FreeTypeFontParameter().apply {
-            this.size = (size * u).toInt().coerceAtLeast(8); characters = " !\"#%&'()*+,-./0123456789:;<=>?ABCDEFGHIJKLMNOPQRSTUVWXYZ[]abcdefghijklmnopqrstuvwxyz·×"
+        if (this::title.isInitialized) listOf(title, huge, big, mid, small, ink, note).forEach { it.dispose() }
+        val g = FreeTypeFontGenerator(Gdx.files.internal("fonts/toy.ttf"))
+        fun f(size: Float, edge: Float) = g.generateFont(FreeTypeFontGenerator.FreeTypeFontParameter().apply {
+            this.size = (size * u).toInt().coerceAtLeast(8); characters = " !\"#%&'()*+,-./0123456789:;<=>?ABCDEFGHIJKLMNOPQRSTUVWXYZ[]abcdefghijklmnopqrstuvwxyz"
             minFilter = Texture.TextureFilter.Linear; magFilter = Texture.TextureFilter.Linear
-            borderWidth = edge * u; borderColor = Color(0.01f, 0.0f, 0.04f, 0.45f); borderGamma = 1.2f
-        }).apply { setUseIntegerPositions(false) }
-        title = f(b, 148f, 3f); huge = f(b, 92f, 4f); big = f(b, 54f, 3.5f); mid = f(b, 37f, 2.5f); small = f(t, 30f, 2.5f); ink = f(b, 54f, 0f)
-        b.dispose(); t.dispose()
+            borderWidth = edge * u; borderColor = Color(0.13f, 0.04f, 0.22f, 1f); spaceX = (-edge * u * 0.9f).toInt()
+        }).apply { setUseIntegerPositions(false); data.getGlyph(' ')?.let { it.xadvance = (size * u * 0.27f + edge * u * 0.9f).toInt() } }
+        title = f(250f, 15f); huge = f(150f, 10f); big = f(84f, 7f); mid = f(52f, 5f); small = f(40f, 4f); ink = f(72f, 0f); note = f(42f, 0f)
+        g.dispose()
     }
 
     fun begin() { n = 0; used = 0; lastHits = ArrayList(hits); hits.clear() }
@@ -107,21 +107,6 @@ class Ui : Disposable {
         flush(); Gl.premultiplied()
         batch.projectionMatrix.setToOrtho2D(0f, 0f, w, h); batch.begin(); batch.setColor(k, k, k, 1f); batch.draw(t, x, y, pw, ph, u0, v0, u1, v1); batch.setColor(1f, 1f, 1f, 1f); batch.end()
     }
-    fun bar(x: Float, y: Float, bw: Float, bh: Float, part: Float, r: Float, g: Float, b: Float, a: Float = 1f) {
-        panel(x, y, bw, bh, bh, 0.04f, 0.02f, 0.09f, 0.9f * a, 1f, 1f, 1f, 0.30f * a, 2f * u)
-        if (part > 0.01f) panel(x, y, maxOf(bh, bw * part.coerceIn(0f, 1f)), bh, bh, r, g, b, a, r, g, b, a, 0f, 10f * u, 0.8f)
-    }
-    /** One of a row of choices, the chosen one filled. */
-    fun tab(t: String, on: Boolean, x: Float, y: Float, bw: Float, bh: Float): Boolean {
-        val p = pressed(x, y, bw, bh)
-        if (on) panel(x, y, bw, bh, bh, 1f, 0.45f, 0.12f, 1f, 1f, 0.62f, 0.30f, 1f, 2f * u, 10f * u, 0.6f) else panel(x, y, bw, bh, bh, if (p) 0.30f else 0.10f, if (p) 0.24f else 0.07f, if (p) 0.50f else 0.20f, 0.95f, 0.72f, 0.66f, 1f, 0.8f, 3f * u, 0f, 0.5f)
-        val k = min(1f, (bw - 24f * u) / (width(t, small) + 1f))
-        text(t, small, x, y + bh / 2 + small.capHeight * k / 2, bw, Align.center, if (on) 1f else 0.95f, if (on) 0.98f else 0.93f, if (on) 0.92f else 1f, 1f, k)
-        return hit(t, x, y, bw, bh, 6f * u)
-    }
-    /** A little light that says: something new in here. */
-    fun dot(x: Float, y: Float, beat: Float) = panel(x - 13f * u, y - 13f * u, 26f * u, 26f * u, 26f * u, 1f, 0.30f, 0.20f, 1f, 1f, 0.8f, 0.7f, 1f, 2f * u, (8f + 10f * beat) * u)
-
     fun hit(name: String, x: Float, y: Float, bw: Float, bh: Float, pad: Float = 14f * u): Boolean {
         val a = x - pad; val b = y - pad; val c = bw + pad * 2; val d = bh + pad * 2
         hits += Hit(a, b, c, d, name)
@@ -132,50 +117,56 @@ class Ui : Disposable {
     }
     fun pressed(x: Float, y: Float, bw: Float, bh: Float) = downX >= 0 && downX in x..(x + bw) && downY in y..(y + bh)
 
-    /** The one big action on a screen. */
-    fun primary(t: String, x: Float, y: Float, bw: Float, bh: Float, beat: Float = 0f): Boolean {
-        val p = pressed(x, y, bw, bh); val k = (if (p) -6f else 5f * beat) * u
-        panel(x - k, y - k * 0.6f, bw + 2 * k, bh + 1.2f * k, bh, 1f, 0.45f, 0.12f, 1f, 1f, 0.62f, 0.30f, 1f, 3f * u, (34f + 22f * beat) * u, if (p) -0.3f else 1f)
-        text(t, ink, x, y + bh / 2 + ink.capHeight / 2, bw, Align.center, 0.13f, 0.03f, 0.05f)
-        return hit(t, x, y, bw, bh)
+    /** The colours of the world you are in: the bright one, its foot, the ink on it. */
+    var paint = intArrayOf(0xFFD21F, 0xD98A00, 0x4A1A5E)
+    private fun r(c: Int) = ((c shr 16) and 255) / 255f
+    private fun g(c: Int) = ((c shr 8) and 255) / 255f
+    private fun b(c: Int) = (c and 255) / 255f
+    /** A thick piece of plastic. Returns how far it is pressed down. */
+    private fun slab(x: Float, y: Float, bw: Float, bh: Float, face: Int, foot: Int, down: Boolean, corner: Float, lift: Float = 14f * u, a: Float = 1f): Float {
+        val d = if (down) lift * 0.75f else 0f
+        panel(x - 5f * u, y - lift - 5f * u, bw + 10f * u, bh + lift + 10f * u - d, corner + 5f * u, 0.13f, 0.04f, 0.22f, a)
+        panel(x, y - lift, bw, bh, corner, r(foot), g(foot), b(foot), a); panel(x, y - d, bw, bh, corner, r(face), g(face), b(face), a)
+        panel(x + corner * 0.5f, y - d + bh - bh * 0.26f, bw - corner, bh * 0.14f, bh, 1f, 1f, 1f, 0.38f * a); return d
     }
-    /** Everything else you can press: a solid dark pill with a bright outline. */
-    fun secondary(t: String, x: Float, y: Float, bw: Float, bh: Float, f: BitmapFont = mid): Boolean {
-        val p = pressed(x, y, bw, bh)
-        panel(x, y, bw, bh, bh, if (p) 0.30f else 0.10f, if (p) 0.24f else 0.07f, if (p) 0.50f else 0.20f, 0.90f, 0.72f, 0.66f, 1f, 0.95f, 3f * u, 0f, 0.5f)
-        text(t, f, x, y + bh / 2 + f.capHeight / 2, bw, Align.center, 0.95f, 0.93f, 1f)
-        return hit(t, x, y, bw, bh)
+    /** The one big action on a screen. */
+    fun primary(t: String, x: Float, y: Float, bw: Float, bh: Float, beat: Float = 0f, a: Float = 1f): Boolean {
+        val p = pressed(x, y, bw, bh); val k = (if (p) 0f else 7f * beat) * u; val d = slab(x - k, y - k * 0.5f, bw + 2 * k, bh + k, paint[0], paint[1], p, bh * 0.36f, 18f * u, a)
+        val s = min(1.2f, (bw - 70f * u) / (width(t, ink) + 1f)) * (1f + 0.02f * beat); text(t, ink, x, y - d + bh / 2 + ink.capHeight * s / 2, bw, Align.center, r(paint[2]), g(paint[2]), b(paint[2]), a, s)
+        return hit(t, x, y - 18f * u, bw, bh + 18f * u)
+    }
+    /** Everything else you can press: white plastic. */
+    fun secondary(t: String, x: Float, y: Float, bw: Float, bh: Float, big: Boolean = true): Boolean {
+        val p = pressed(x, y, bw, bh); val d = slab(x, y, bw, bh, 0xFFFFFF, 0xB9B2D6, p, bh * 0.36f)
+        val f = note; val s = min(if (big) 1.2f else 1f, (bw - 40f * u) / (width(t, f) + 1f)); text(t, f, x, y - d + bh / 2 + f.capHeight * s / 2, bw, Align.center, 0.29f, 0.10f, 0.37f, 1f, s)
+        return hit(t, x, y - 14f * u, bw, bh + 14f * u, 6f * u)
     }
     fun forgetTouch() { pressX = -1f; pressY = -1f; downX = -1f; tapX = -1f }
-    fun round(x: Float, y: Float, d: Float, icon: Int): Boolean {
-        val p = pressed(x, y, d, d)
-        panel(x, y, d, d, d, if (p) 0.30f else 0.10f, if (p) 0.24f else 0.07f, if (p) 0.50f else 0.20f, 0.82f, 0.72f, 0.66f, 1f, 0.95f, 3f * u, 0f, 0.5f)
-        val cx = x + d / 2; val cy = y + d / 2
-        fun bar(bx: Float, by: Float, bw: Float, bh: Float) = panel(cx + bx * d - bw * d / 2, cy + by * d - bh * d / 2, bw * d, bh * d, d, 0.97f, 0.95f, 1f, 1f)
+    /** A square button with a sign on it: 0 pause, 1 settings, 2 back, 3 on. */
+    fun round(x: Float, y: Float, d: Float, icon: Int, on: Boolean = true): Boolean {
+        val p = pressed(x, y, d, d); val q = slab(x, y, d, d, if (on) 0xFFFFFF else 0xC9C2DE, 0xB9B2D6, p, d * 0.30f, 10f * u); val cx = x + d / 2; val cy = y + d / 2 - q
+        fun bar(bx: Float, by: Float, bw: Float, bh: Float, rot: Float = 0f) = panel(cx + bx * d - bw * d / 2, cy + by * d - bh * d / 2, bw * d, bh * d, d, 0.29f, 0.10f, 0.37f, 1f, rot = rot)
         when (icon) {
-            0 -> { bar(-0.11f, 0f, 0.10f, 0.36f); bar(0.11f, 0f, 0.10f, 0.36f) }                       // pause
-            2 -> { panel(cx - 0.17f * d, cy + 0.02f * d, 0.34f * d, 0.085f * d, d, 0.97f, 0.95f, 1f, 1f, rot = 0.785f); panel(cx - 0.17f * d, cy - 0.105f * d, 0.34f * d, 0.085f * d, d, 0.97f, 0.95f, 1f, 1f, rot = -0.785f) }      // back
-            3 -> { panel(cx - 0.17f * d, cy + 0.02f * d, 0.34f * d, 0.085f * d, d, 0.97f, 0.95f, 1f, 1f, rot = -0.785f); panel(cx - 0.17f * d, cy - 0.105f * d, 0.34f * d, 0.085f * d, d, 0.97f, 0.95f, 1f, 1f, rot = 0.785f) }      // on
-            1 -> for (i in -1..1) { bar(0f, i * 0.155f, 0.46f, 0.045f); bar(if (i == 0) 0.10f else -0.09f, i * 0.155f, 0.125f, 0.125f) }   // sliders
+            0 -> { bar(-0.13f, 0f, 0.14f, 0.42f); bar(0.13f, 0f, 0.14f, 0.42f) }
+            2 -> { bar(-0.03f, 0.095f, 0.34f, 0.12f, 0.785f); bar(-0.03f, -0.095f, 0.34f, 0.12f, -0.785f) }
+            3 -> { bar(0.03f, 0.095f, 0.34f, 0.12f, -0.785f); bar(0.03f, -0.095f, 0.34f, 0.12f, 0.785f) }
+            1 -> for (i in -1..1) { bar(0f, i * 0.18f, 0.54f, 0.06f); bar(if (i == 0) 0.12f else -0.11f, i * 0.18f, 0.15f, 0.15f) }
         }
         return hit(when (icon) { 0 -> "pause"; 1 -> "settings"; 2 -> "previous"; else -> "next" }, x, y, d, d)
     }
-    /** A small button on top of a picture. */
-    fun pill(t: String, x: Float, y: Float, bw: Float, bh: Float, on: Boolean): Boolean {
-        panel(x, y, bw, bh, bh, 0.05f, 0.03f, 0.10f, 0.86f, if (on) 0.45f else 1f, if (on) 1f else 0.72f, if (on) 0.70f else 0.45f, 0.95f, 2.5f * u)
-        text(t, small, x, y + bh / 2 + small.capHeight * 0.86f / 2, bw, Align.center, if (on) 0.70f else 1f, if (on) 1f else 0.90f, if (on) 0.84f else 0.78f, 1f, 0.86f)
-        return hit(t, x, y, bw, bh, 8f * u)
-    }
-    fun toggle(t: String, note: String, on: Boolean, x: Float, y: Float, bw: Float, bh: Float): Boolean {
-        val p = pressed(x, y, bw, bh)
-        panel(x, y, bw, bh, 30f * u, if (p) 0.20f else 0.11f, if (p) 0.16f else 0.08f, if (p) 0.36f else 0.21f, 1f, 0.45f, 0.40f, 0.70f, 0.8f, 2f * u)
-        text(t, mid, x + 34f * u, y + bh / 2 + (if (note.isEmpty()) mid.capHeight / 2 else mid.capHeight + 7f * u), bw, Align.left, 0.96f, 0.94f, 1f)
-        if (note.isNotEmpty()) text(note, small, x + 34f * u, y + bh / 2 - 9f * u, bw, Align.left, 0.70f, 0.67f, 0.86f, 1f, 0.82f)
-        val sw = 116f * u; val sh = 62f * u; val sx = x + bw - sw - 30f * u; val sy = y + (bh - sh) / 2
-        if (on) panel(sx, sy, sw, sh, sh, 1f, 0.45f, 0.12f, 1f, 1f, 0.7f, 0.4f, 1f, 2f * u) else panel(sx, sy, sw, sh, sh, 0.05f, 0.04f, 0.11f, 1f, 0.55f, 0.50f, 0.78f, 1f, 3f * u)
-        val k = sh - 14f * u
-        panel(if (on) sx + sw - k - 7f * u else sx + 7f * u, sy + 7f * u, k, k, k, if (on) 1f else 0.70f, if (on) 0.97f else 0.66f, if (on) 0.92f else 0.88f, 1f)
+    fun toggle(t: String, sub: String, on: Boolean, x: Float, y: Float, bw: Float, bh: Float): Boolean {
+        val p = pressed(x, y, bw, bh); val d = slab(x, y, bw, bh, 0xFFFFFF, 0xB9B2D6, p, 34f * u, 10f * u)
+        text(t, note, x + 40f * u, y - d + bh / 2 + (if (sub.isEmpty()) note.capHeight * 1.1f / 2 else note.capHeight * 1.1f + 6f * u), bw, Align.left, 0.29f, 0.10f, 0.37f, 1f, 1.1f)
+        if (sub.isNotEmpty()) text(sub, note, x + 40f * u, y - d + bh / 2 - 10f * u, bw, Align.left, 0.52f, 0.42f, 0.62f, 1f, 0.72f)
+        val sw = 128f * u; val sh = 68f * u; val sx = x + bw - sw - 30f * u; val sy = y - d + (bh - sh) / 2; val k = sh - 14f * u
+        if (on) panel(sx, sy, sw, sh, sh, 0.10f, 0.74f, 0.45f, 1f, 0.13f, 0.04f, 0.22f, 1f, 5f * u) else panel(sx, sy, sw, sh, sh, 0.66f, 0.62f, 0.76f, 1f, 0.13f, 0.04f, 0.22f, 1f, 5f * u)
+        panel(if (on) sx + sw - k - 7f * u else sx + 7f * u, sy + 7f * u, k, k, k, 1f, 1f, 1f, 1f, 0.13f, 0.04f, 0.22f, 1f, 5f * u)
         return hit(t, x, y, bw, bh, 2f * u)
+    }
+    /** How full something is. */
+    fun meter(x: Float, y: Float, bw: Float, bh: Float, part: Float, c: Int, a: Float = 1f) {
+        panel(x - 6f * u, y - 6f * u, bw + 12f * u, bh + 12f * u, bh, 0.13f, 0.04f, 0.22f, a); panel(x, y, bw, bh, bh, 1f, 1f, 1f, 0.28f * a)
+        if (part > 0.005f) { val q = maxOf(bh, bw * part.coerceIn(0f, 1f)); panel(x, y, q, bh, bh, r(c), g(c), b(c), a); panel(x + bh * 0.3f, y + bh * 0.60f, q - bh * 0.6f, bh * 0.20f, bh, 1f, 1f, 1f, 0.5f * a) }
     }
 
     /** Draws what is queued so far. Call again to put a new layer on top. */
@@ -204,5 +195,5 @@ class Ui : Disposable {
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    override fun dispose() { listOf(title, huge, big, mid, small, ink).forEach { it.dispose() }; batch.dispose(); shader.dispose(); panels.dispose(); mesh.dispose() }
+    override fun dispose() { listOf(title, huge, big, mid, small, ink, note).forEach { it.dispose() }; batch.dispose(); shader.dispose(); panels.dispose(); mesh.dispose() }
 }
