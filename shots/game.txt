@@ -1,0 +1,57 @@
+12-27 15:21:33.904  1501  3631 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:21:34.067  1501  3631 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:21:34.086  1501  3631 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-27 15:21:35.605  3388  3607 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:21:35.607  3388  3607 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:21:35.649  3388  3607 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-27 15:21:35.783  3899  3970 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:21:35.790  3899  3970 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:21:35.797  3899  3970 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-27 15:21:36.359  3899  3899 I Groundwave: GW step window
+12-27 15:21:37.036  3899  3980 I Groundwave: GW step save
+12-27 15:21:37.619  3993  3993 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:37.690  3899  3980 I Groundwave: GW step shaders
+12-27 15:21:39.868  4107  4107 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:40.269  4138  4138 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:40.929  4168  4168 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:41.146  3899  3980 I Groundwave: GW step words
+12-27 15:21:41.175  3899  3980 I Groundwave: GW step sound
+12-27 15:21:41.202  4226  4226 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:41.240  3899  3980 I Groundwave: GW step first picture
+12-27 15:21:41.240  3899  3980 I Groundwave: GW started best=0 runs=0 rules=3
+12-27 15:21:42.387  4365  4365 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:45.932  3899  3980 I Groundwave: GW scene title
+12-27 15:21:46.783  3899  3980 I Groundwave: GW open and drawing
+12-27 15:21:49.253  3899  3980 I Groundwave: GW scene settings
+12-27 15:21:50.165  4575  4575 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:50.873  4580  4580 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:51.064  4610  4610 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:21:52.557  3899  3980 I Groundwave: GW scene back
+12-27 15:21:53.478  3899  3980 I Groundwave: GW run started seed=89429054735 world=toy lesson=0
+12-27 15:21:53.604  3899  3980 I Groundwave: GW scene lesson
+12-27 15:21:59.877  3899  3980 I Groundwave: GW scene paused
+12-27 15:22:02.905  3899  3980 I Groundwave: GW scene playing
+12-27 15:22:07.358  4969  4969 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:22:38.627  5429  5429 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:22:52.232  3899  3980 I Groundwave: GW scene sky_full
+12-27 15:22:53.417  3899  3980 I Groundwave: GW scene boss
+12-27 15:22:54.915  3899  3980 I Groundwave: GW scene city_two
+12-27 15:22:59.039  3899  3980 I Groundwave: GW scene later_1
+12-27 15:23:05.492  3899  3980 I Groundwave: GW scene later_2
+12-27 15:23:11.476  3899  3980 I Groundwave: GW scene later_3
+12-27 15:23:17.222  3899  3980 I Groundwave: GW run started seed=173167892096 world=reef lesson=3
+12-27 15:23:17.473  3899  3980 I Groundwave: GW scene reef
+12-27 15:23:23.762  6058  6058 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:23:25.643  3899  3980 I Groundwave: GW scene reef_later
+12-27 15:23:32.381  3899  3980 I Groundwave: GW run started seed=188323467329 world=fever lesson=3
+12-27 15:23:32.575  3899  3980 I Groundwave: GW scene fever
+12-27 15:23:40.874  3899  3980 I Groundwave: GW scene fever_later
+12-27 15:24:03.830  3899  3980 I Groundwave: GW result fever 5s 95m score 21 LATE sky 6 filled 0 city 1 chain 2 slams 1 perfect 1 thrown 6 avg 78ms fps 5 sharp 0.82 heat 0 best=21
+12-27 15:24:04.241  3899  3980 I Groundwave: GW scene result
+12-27 15:24:06.651  6583  6583 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:24:07.811  6645  6645 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-27 15:24:08.613  3899  3980 I Groundwave: GW scene title_best
+12-27 15:24:11.452  3899  3980 I Groundwave: GW scene all done
+12-27 15:24:11.724  3899  3980 I Groundwave: GW scene again
+12-27 15:24:13.505  3899  3980 I Groundwave: GW run started seed=229456883894 world=fever lesson=3
+12-27 15:24:15.447  6872  6872 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
