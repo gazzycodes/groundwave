@@ -136,7 +136,17 @@ class Renderer : Disposable {
         val k = i * 16; val b = blockV; b[k] = x - ox; b[k + 1] = y; b[k + 2] = z; b[k + 3] = kind; b[k + 4] = w; b[k + 5] = h; b[k + 6] = d; b[k + 7] = taper; b[k + 8] = ax; b[k + 9] = az; b[k + 10] = turn; b[k + 11] = seed; b[k + 12] = line; b[k + 13] = ok; b[k + 14] = heat; b[k + 15] = flash
     }
 
+    private var gx = 0f; private var gy = 0f; private var gz = 0f; private var gl = 0f
+    /** Rubble never hides the place you aim at: what drifts into the line from your eye to it shrinks away. 1 is in full view. */
+    private fun clear(fx: Fx, x: Float, y: Float, z: Float, size: Float): Float {
+        if (gl <= 0f) return 1f
+        val dx = x - fx.ex; val dy = y - fx.ey; val dz = z - fx.ez; val t = dx * gx + dy * gy + dz * gz; if (t > gl + 1f || t < 0f) return 1f
+        val px = dx - gx * t; val py = dy - gy * t; val pz = dz - gz * t; val d = sqrt(px * px + py * py + pz * pz) - size - 1.9f * t / gl
+        return 1f + (((d / 1.6f).coerceIn(0f, 1f)) - 1f) * fx.show
+    }
+
     private fun gather(s: Sim, fx: Fx, alpha: Float): Int {
+        gl = 0f; if (s.hasWave && fx.show > 0.02f) { gx = s.pocket - fx.ex; gy = s.ground.height(s.pocket) - fx.ey; gz = -fx.ez; gl = sqrt(gx * gx + gy * gy + gz * gz); gx /= gl; gy /= gl; gz /= gl }
         var n = 0; val far = s.x + 118f; val late = (1f - alpha) * Tuning.DT
         for (t in s.things) {
             if (t.state == Thing.State.GONE || t.x > far || n >= most || t.kind == Thing.Kind.EYE) continue
@@ -145,12 +155,12 @@ class Renderer : Disposable {
             val air = t.state == Thing.State.AIR; val x = if (air) t.x - t.vx * late else t.x; val y = if (air) t.y - t.vy * late else t.y; val turn = if (air) t.turn - t.spin * late else 0f
             when (t.kind) {
                 Thing.Kind.TOWER -> put(n++, x, y - 0.3f, t.zz, 1f, t.w, t.h, t.w, 0.62f, t.ax, t.az, turn, t.seed, t.need + 0.3f, if (air || fx.enough(s, t)) 1f else 0f, 0f, if (air) max(0f, 0.5f - t.air * 2f) else 0f)
-                Thing.Kind.CITY -> put(n++, x, y - 0.2f, t.zz, 0f, t.w, t.h, t.w * (0.7f + 0.6f * t.seed), if (t.seed > 0.62f) 0.35f else 1f, t.ax, t.az, turn, t.seed, 0f, 0f, if (air) max(0f, 0.6f - t.air) else 0f, 0f)
+                Thing.Kind.CITY -> { val q = clear(fx, x, y + t.h * 0.5f, t.zz, max(t.w, t.h * 0.5f) * 0.6f); if (q > 0.03f) put(n++, x, y - 0.2f + t.h * 0.5f * (1f - q), t.zz, 0f, t.w * q, t.h * q, t.w * q * (0.7f + 0.6f * t.seed), if (t.seed > 0.62f) 0.35f else 1f, t.ax, t.az, turn, t.seed, 0f, 0f, if (air) max(0f, 0.6f - t.air) else 0f, 0f) }
                 Thing.Kind.BUG -> { val hop = if (air) 0f else abs(kotlin.math.sin(fx.time * 9f + t.seed * 20f)) * 0.35f; put(n++, x, y + hop, t.zz, 3f, 0.8f, 0.75f, 0.9f, 0.3f, if (air) t.ax else 0f, if (air) t.az else 1f, if (air) turn else kotlin.math.sin(fx.time * 9f + t.seed * 20f) * 0.35f, t.seed, 0f, 0f, 0f, 0f) }
                 else -> {}
             }
         }
-        for (i in 0 until fx.pieces) { if (n >= most) break; val k = i * 17; val p = fx.pc; val z = min(1f, p[k + 14] * 2.5f); put(n++, p[k], p[k + 1] - p[k + 7] * 0.5f, p[k + 2], 2f, p[k + 6] * z, p[k + 7] * z, p[k + 8] * z, 0.8f, p[k + 9], p[k + 10], p[k + 11], p[k + 15], 0f, 0f, p[k + 13], 0f) }
+        for (i in 0 until fx.pieces) { if (n >= most) break; val k = i * 17; val p = fx.pc; val z = min(1f, p[k + 14] * 2.5f) * clear(fx, p[k], p[k + 1], p[k + 2], p[k + 6] * 0.6f); if (z > 0.03f) put(n++, p[k], p[k + 1] - p[k + 7] * 0.5f, p[k + 2], 2f, p[k + 6] * z, p[k + 7] * z, p[k + 8] * z, 0.8f, p[k + 9], p[k + 10], p[k + 11], p[k + 15], 0f, 0f, p[k + 13], 0f) }
         return n
     }
 
