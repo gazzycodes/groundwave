@@ -17,7 +17,7 @@ done
 SEEN=0
 for i in $(seq 1 700); do
   adb logcat -d -s Groundwave:I | grep -o "GW scene .*" | tr -d '\r' > scenes.txt; N=$(wc -l < scenes.txt)
-  if [ "$N" -gt "$SEEN" ]; then SEEN=$N; S=$(tail -1 scenes.txt | sed 's/GW scene //; s/ /_/g'); shot "s$(printf %02d $N)_$S"; echo "$S"; [ "$S" = all_done ] && break; fi
+  if [ "$N" -gt "$SEEN" ]; then SEEN=$N; S=$(tail -1 scenes.txt | sed 's/GW scene //; s/ /_/g'); shot "s$(printf %02d $N)_$S"; echo "$S"; fi; grep -q "all done" scenes.txt && break
   adb logcat -d -b crash | grep -q $P && break
   sleep 0.6
 done
