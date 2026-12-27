@@ -231,7 +231,7 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
     private fun hud(dt: Float) {
         val u = ui.u; val d = 104f * u
         for (p in pops) { renderer.spot(p.x, p.y, p.z, at); if (at.z > 1f) continue; val q = p.age / p.life; val a = min(1f, (1f - q) * 3f); val s = p.size * (1f + 0.55f * exp(-p.age * 18f)); val f: BitmapFont = when (p.f) { 0 -> ui.mid; 1 -> ui.mid; 2 -> ui.big; else -> ui.huge }
-            val w = ui.width(p.text, f) * s; val left = 230f * u; val x = if (p.f == 3) (ui.w - w) / 2 else (at.x * ui.w - w / 2).coerceIn(left, max(left, ui.w - w - 24f * u)); ui.text(p.text, f, x, (at.y * ui.h + 60f * u * q).coerceIn(ui.h * 0.2f, ui.h * 0.80f), w, Align.left, p.r, p.g, p.b, a, min(s, (ui.w - (if (p.f == 3) 48f else 254f) * u) / (w / s))) }
+            val w = ui.width(p.text, f) * s; val left = 230f * u; val x = if (p.f == 3) (ui.w - w) / 2 else (at.x * ui.w - w / 2).coerceIn(left, max(left, ui.w - w - 24f * u)); ui.text(p.text, f, x, if (p.f == 3) ui.h * 0.83f else (at.y * ui.h + 60f * u * q).coerceIn(ui.h * 0.2f, ui.h * 0.80f), w, Align.left, p.r, p.g, p.b, a, min(s, (ui.w - (if (p.f == 3) 48f else 254f) * u) / (w / s))) }
         ui.center(num(shownScore.toLong()), ui.huge, ui.top - 6f * u)
         if (sim.multiplier > 1) ui.center("×${sim.multiplier}", ui.big, ui.top - 112f * u, 1f, 0.84f, 0.35f)
         // four lamps: perfect slams in a row, then the big one
