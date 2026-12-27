@@ -7,7 +7,7 @@ void main() {
     vec2 c = v_uv - 0.5; float away = length(c * vec2(0.92, 0.98)); vec2 uv = v_uv; float split = u_fringe * dot(c, c); vec2 dir = c;
     for (int i = 0; i < 3; i++) { vec2 d = (v_uv - u_shock[i].xy) * vec2(u_aspect, 1.0); float r = length(d) + 1e-4; float e = (r - u_shock[i].z) / 0.055; float g = exp(-e * e) * u_shock[i].w; vec2 w = d / r / vec2(u_aspect, 1.0); uv -= w * g * 0.050; split += g * 0.028; dir += w * g * 2.0; }
     vec2 k = split > 0.0004 ? normalize(dir + 1e-5) * split : vec2(0.0); vec3 col;
-    if (split > 0.0004) col = vec3(texture(u_tex, uv + k).r, texture(u_tex, uv).g, texture(u_tex, uv - k).b); else col = texture(u_tex, uv).rgb;
+    if (split > 0.0004) col = vec3(textureLod(u_tex, uv + k, 0.0).r, textureLod(u_tex, uv, 0.0).g, textureLod(u_tex, uv - k, 0.0).b); else col = textureLod(u_tex, uv, 0.0).rgb;
     col += texture(u_bloom, uv).rgb * u_bloomAmt; col += u_flashColor * u_flash;
     col *= 1.0 - 0.50 * smoothstep(0.25, 0.80, away); col += vec3(0.85, 0.03, 0.02) * u_danger * smoothstep(0.24, 0.61, away);
     col *= 1.0 - 0.55 * smoothstep(0.82, 0.99, v_uv.y); col *= u_dim;

@@ -9,6 +9,7 @@ void main() {
     float fr = pow(1.0 - max(dot(n, e), 0.0), 3.0); vec3 sl = vec3(u_sunDir.x, u_sunDir.y, -u_sunDir.z);
     vec3 dark = vec3(0.006, 0.005, 0.016) + u_mid * 0.10; vec3 rimlight = u_rim * (0.03 + 0.30 * fr) + u_sun * 0.10 * max(dot(n, sl), 0.0);
     vec3 b = u_ball.xyz - v_p; float bd = length(b); vec3 lit = u_ballColor * u_ball.w * max(dot(n, b / bd), 0.0) * 2.2 / (3.0 + bd * bd);
+    float fy = fwidth(v_l.y) + 0.004;
     if (v_kind.x < 0.5) {              // the city: windows
         float u = (abs(v_ln.x) > 0.5 ? v_l.z : v_l.x) + 40.0; vec2 cell = vec2(floor(u * 3.2), floor(v_l.y * 2.6)); vec2 in1 = fract(vec2(u * 3.2, v_l.y * 2.6));
         float on = step(0.60, hash(cell + v_kind.y * 91.0)); float win = on * side * step(0.22, in1.x) * step(in1.x, 0.80) * step(0.30, in1.y) * step(in1.y, 0.74) * smoothstep(70.0, 22.0, far);
@@ -19,7 +20,7 @@ void main() {
         vec3 bad = vec3(3.2, 0.16, 0.10), fine = vec3(0.10, 1.5, 2.1); vec3 col = mix(bad, fine, v_look.y); float line = 1.0 - smoothstep(0.075, 0.075 + f, edge); float soft = exp(-max(edge, 0.0) * 7.0);
         float beat = 1.0 + (1.0 - v_look.y) * 0.45 * sin(u_time * 11.0);
         c = dark * 1.4 + rimlight + lit + col * (line * 1.25 + soft * 0.18) * beat;
-        float y = v_l.y - v_look.x; float fy = fwidth(v_l.y) + 0.004; float bar = 1.0 - smoothstep(0.13, 0.13 + fy, abs(y)); float below = step(y, 0.0) * side;
+        float y = v_l.y - v_look.x; float bar = 1.0 - smoothstep(0.13, 0.13 + fy, abs(y)); float below = step(y, 0.0) * side;
         float hatch = smoothstep(0.42, 0.5, abs(fract((v_l.y + v_l.x + v_l.z) * 0.9 - u_time * 0.6) - 0.5));
         c += col * (bar * 3.4 * side + below * (0.10 + 0.22 * hatch) + exp(-abs(y) * 2.6) * 0.35 * side) * beat; c += vec3(1.8) * v_look.w;
     } else if (v_kind.x < 2.5) {       // a piece of something broken: hot edges that cool

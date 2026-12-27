@@ -4,10 +4,10 @@ void main() {
     vec2 p = v_uv * 2.8; float r = length(p); float ang = atan(p.y, p.x);
     if (u_kind < 0.5) {                // you: a drop of sun
         float z = sqrt(max(1.0 - r * r, 0.0)); vec2 s = p / (0.35 + z) * 0.10; float t = u_time * 0.09;
-        float n = texture(u_noise, s + vec2(t, t * 0.6)).g * 0.6 + texture(u_noise, s * 2.4 - vec2(t * 1.7, 0.0)).a * 0.6;
+        float n = textureLod(u_noise, s + vec2(t, t * 0.6), 0.0).g * 0.6 + textureLod(u_noise, s * 2.4 - vec2(t * 1.7, 0.0), 0.0).a * 0.6;
         float ball = smoothstep(1.02, 0.97, r); vec3 c = mix(u_color * 1.3, vec3(5.5, 4.6, 3.2), smoothstep(0.35, 0.95, n + 0.30 * z)) * ball * (0.55 + 0.75 * z);
         c += u_color * 2.2 * ball * pow(1.0 - z, 3.0);
-        float lick = texture(u_noise, vec2(ang * 0.48, r * 0.10 - u_time * 0.22)).a; float out1 = max(r - 0.96, 0.0);
+        float lick = textureLod(u_noise, vec2(ang * 0.48, r * 0.10 - u_time * 0.22), 0.0).a; float out1 = max(r - 0.96, 0.0);
         c += u_color * step(0.97, r) * exp(-out1 * (4.2 - 2.4 * lick)) * (0.4 + 1.5 * lick) * smoothstep(2.8, 1.6, r) * (0.8 + u_heat);
         o = vec4(c, ball);
     } else {                           // a mine: a black ball with a red eye and moving spikes
