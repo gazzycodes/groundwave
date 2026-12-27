@@ -136,17 +136,19 @@ class Renderer : Disposable {
         val k = i * 16; val b = blockV; b[k] = x - ox; b[k + 1] = y; b[k + 2] = z; b[k + 3] = kind; b[k + 4] = w; b[k + 5] = h; b[k + 6] = d; b[k + 7] = taper; b[k + 8] = ax; b[k + 9] = az; b[k + 10] = turn; b[k + 11] = seed; b[k + 12] = line; b[k + 13] = ok; b[k + 14] = heat; b[k + 15] = flash
     }
 
-    private var gx = 0f; private var gy = 0f; private var gz = 0f; private var gl = 0f
+    private var gx = 0f; private var gy = 0f; private var gz = 0f; private var gl = 0f; private var gk = 0f
     /** Rubble never hides the place you aim at: what drifts into the line from your eye to it shrinks away. 1 is in full view. */
     private fun clear(fx: Fx, x: Float, y: Float, z: Float, size: Float): Float {
         if (gl <= 0f) return 1f
         val dx = x - fx.ex; val dy = y - fx.ey; val dz = z - fx.ez; val t = dx * gx + dy * gy + dz * gz; if (t > gl + 1f || t < 0f) return 1f
-        val px = dx - gx * t; val py = dy - gy * t; val pz = dz - gz * t; val d = sqrt(px * px + py * py + pz * pz) - size - 1.9f * t / gl
-        return 1f + (((d / 1.6f).coerceIn(0f, 1f)) - 1f) * fx.show
+        val px = dx - gx * t; val py = dy - gy * t; val pz = dz - gz * t; val d = sqrt(px * px + py * py + pz * pz) - size - (if (gk == 1f) 2.6f else 1.9f) * t / gl
+        return 1f + (((d / 1.6f).coerceIn(0f, 1f)) - 1f) * gk
     }
 
     private fun gather(s: Sim, fx: Fx, alpha: Float): Int {
-        gl = 0f; if (s.hasWave && fx.show > 0.02f) { gx = s.pocket - fx.ex; gy = s.ground.height(s.pocket) - fx.ey; gz = -fx.ez; gl = sqrt(gx * gx + gy * gy + gz * gz); gx /= gl; gy /= gl; gz /= gl }
+        // the place you aim at while you play, and what ended the run once it is over
+        gl = 0f; gk = if (s.dead) 1f else fx.show
+        if (s.dead || s.hasWave && fx.show > 0.02f) { gx = (if (s.dead) s.x else s.pocket) - fx.ex; gy = (if (s.dead) s.y else s.ground.height(s.pocket)) - fx.ey; gz = -fx.ez; gl = sqrt(gx * gx + gy * gy + gz * gz); gx /= gl; gy /= gl; gz /= gl }
         var n = 0; val far = s.x + 118f; val late = (1f - alpha) * Tuning.DT
         for (t in s.things) {
             if (t.state == Thing.State.GONE || t.x > far || n >= most || t.kind == Thing.Kind.EYE) continue

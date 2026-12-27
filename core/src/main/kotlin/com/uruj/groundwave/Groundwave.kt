@@ -230,8 +230,15 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
 
     private fun hud(dt: Float) {
         val u = ui.u; val d = 104f * u
-        for (p in pops) { renderer.spot(p.x, p.y, p.z, at); if (at.z > 1f) continue; val q = p.age / p.life; val a = min(1f, (1f - q) * 3f); val s = p.size * (1f + 0.55f * exp(-p.age * 18f)); val f: BitmapFont = when (p.f) { 0 -> ui.mid; 1 -> ui.mid; 2 -> ui.big; else -> ui.huge }
-            val w = ui.width(p.text, f) * s; val left = 230f * u; val x = if (p.f == 3) (ui.w - w) / 2 else (at.x * ui.w - w / 2).coerceIn(left, max(left, ui.w - w - 24f * u)); ui.text(p.text, f, x, if (p.f == 3) ui.h * 0.83f else (at.y * ui.h + 60f * u * q).coerceIn(ui.h * 0.2f, ui.h * 0.80f), w, Align.left, p.r, p.g, p.b, a, min(s, (ui.w - (if (p.f == 3) 48f else 254f) * u) / (w / s))) }
+        // the newest word keeps its place, older ones step up out of its way, and all of them stay off the line of help
+        taken = 0; if (save.learned < Save.LESSON || sayFor > 0f) take(0f, ui.h * 0.67f - 60f * u, ui.w, 190f * u)
+        for (i in pops.indices.reversed()) {
+            val p = pops[i]; renderer.spot(p.x, p.y, p.z, at); if (at.z > 1f) continue; val q = p.age / p.life; val a = min(1f, (1f - q) * 3f); val f: BitmapFont = when (p.f) { 0 -> ui.mid; 1 -> ui.mid; 2 -> ui.big; else -> ui.huge }
+            val plain = ui.width(p.text, f); val s = min(p.size * (1f + 0.55f * exp(-p.age * 18f)), (ui.w - (if (p.f == 3) 48f else 254f) * u) / plain); val w = plain * s; val left = 230f * u; val x = if (p.f == 3) (ui.w - w) / 2 else (at.x * ui.w - w / 2).coerceIn(left, max(left, ui.w - w - 24f * u))
+            var y = if (p.f == 3) ui.h * 0.83f else (at.y * ui.h + 60f * u * q).coerceIn(ui.h * 0.2f, ui.h * 0.80f); val tall = f.capHeight * p.size + 22f * u
+            for (n in 0 until 8) { val k = (0 until taken).firstOrNull { x < spots[it * 4] + spots[it * 4 + 2] && x + w > spots[it * 4] && y - tall < spots[it * 4 + 1] + spots[it * 4 + 3] && y > spots[it * 4 + 1] } ?: break; y = spots[k * 4 + 1] + spots[k * 4 + 3] + tall }
+            take(x, y - tall, w, tall); ui.text(p.text, f, x, y, w, Align.left, p.r, p.g, p.b, a, s)
+        }
         ui.center(num(shownScore.toLong()), ui.huge, ui.top - 6f * u)
         if (sim.multiplier > 1) ui.center("×${sim.multiplier}", ui.big, ui.top - 112f * u, 1f, 0.84f, 0.35f)
         // four lamps: perfect slams in a row, then the big one
@@ -241,6 +248,9 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         if (!sim.dead && ui.round(ui.w - d - 32f * u, ui.top - d, d, 0)) hold()
         words(dt)
     }
+
+    private val spots = FloatArray(12 * 4); private var taken = 0
+    private fun take(x: Float, y: Float, w: Float, h: Float) { if (taken >= 12) return; val k = taken++ * 4; spots[k] = x; spots[k + 1] = y; spots[k + 2] = w; spots[k + 3] = h }
 
     /** The wave against what the next tower asks for: the one number that decides whether you live. */
     private fun gauge() {
@@ -277,7 +287,7 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
     private fun result() {
         val u = ui.u; val a = min(1f, since * 4f); val death = sim.death ?: return; val need = sim.killer?.need ?: 0f
         val why = when (death) {
-            Death.TOWER -> if (sim.lastWave < 0.4f) "There was no wave to throw it. Slam the ground first." else "It needed a %.1f m wave. Yours reached %.1f m.".format(java.util.Locale.US, need, min(sim.lastWave, need - 0.1f))
+            Death.TOWER -> if (sim.lastWave < 0.4f) (if (sim.slams > 1) "Your wave had died out. Keep feeding it." else "There was no wave yet. Tap to slam and make one.") else "It needed a %.1f m wave. Yours reached %.1f m.".format(java.util.Locale.US, need, min(sim.lastWave, need - 0.1f))
             Death.EYE -> "Slam through mines, or stay clear of them."
             Death.BUG -> "They only catch you when no wave is ahead."
         }

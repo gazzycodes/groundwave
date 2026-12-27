@@ -93,8 +93,9 @@ class Fx {
             Ev.BOUNCE -> { shake = max(shake, 0.12f); ring(e.x, 0f, 0.10f, 12f); for (i in 0..10) spark(e.x, e.y - 0.4f, 0f, rnd(-5f, 12f), rnd(2f, 8f), rnd(-5f, 5f), rnd(0.07f, 0.14f), rnd(0.3f, 0.5f), 0.7f, 0.7f, 1.2f) }
             Ev.NOVA_READY -> { light(0.12f, 0.3f, 1.2f, 1.6f); spark(e.x, e.y, 0f, 0f, 0f, 0f, 2f, 0.32f, 0.4f, 1.3f, 1.8f, 2f, -1f) }
             Ev.NEAR -> for (i in 0..14) spark(e.x, e.y - 0.6f, 0f, rnd(-2f, 12f), rnd(-2f, 9f), rnd(-6f, 6f), rnd(0.06f, 0.13f), rnd(0.3f, 0.6f), 0.6f, 2.2f, 2.8f)
-            Ev.DIE -> { shake = 1.5f; stop = 0.10f; slowmo(0.16f, 0.9f); light(0.22f, 2.2f, 0.5f, 0.3f); fringe = 0.08f; shock(e.x, e.y, 0f, 1.1f, 0.8f); zoomTo = -0.40f; ball = 0f
-                for (i in 0..150) { val a = rnd(0f, 6.283f); val b = rnd(-1.5f, 1.5f); val v = rnd(4f, 30f); spark(e.x, e.y, 0f, cos(a) * cos(b) * v - 3f, sin(b) * v + 5f, sin(a) * cos(b) * v, rnd(0.1f, 0.34f), rnd(0.5f, 1.5f), 3.6f, 1.4f, 0.4f) }; for (i in 0..7) spark(e.x, e.y, 0f, rnd(-4f, 4f), rnd(-2f, 6f), rnd(-4f, 4f), rnd(1.5f, 3.5f), rnd(0.7f, 1.4f), 1.1f, 0.35f, 0.15f, 1f, 0f) }
+            Ev.DIE -> { shake = 1.5f; stop = 0.10f; slowmo(0.16f, 0.9f); light(0.22f, 2.2f, 0.5f, 0.3f); fringe = 0.08f; shock(e.x, e.y, 0f, 1.1f, 0.8f); zoomTo = -0.40f; ball = 0f; val eye = e.thing?.takeIf { it.kind == Thing.Kind.EYE }; val m = if (eye != null) 0.45f else 1f          // a mine must stay in view inside its own blast
+                if (eye != null) spark(eye.x, eye.y, 0f, 0f, 0f, 0f, 2.6f, 1.5f, 2.2f, 0.12f, 0.12f, 2f, 0f)
+                for (i in 0 until (if (eye != null) 55 else 151)) { val a = rnd(0f, 6.283f); val b = rnd(-1.5f, 1.5f); val v = rnd(4f, 30f); spark(e.x, e.y, 0f, cos(a) * cos(b) * v - 3f, sin(b) * v + 5f, sin(a) * cos(b) * v, rnd(0.1f, 0.34f), rnd(0.5f, 1.5f), 3.6f * m, 1.4f * m, 0.4f * m) }; for (i in 0..7) spark(e.x, e.y, 0f, rnd(-4f, 4f), rnd(-2f, 6f), rnd(-4f, 4f), rnd(1.5f, 3.5f), rnd(0.7f, 1.4f), 1.1f * m, 0.35f * m, 0.15f * m, 1f, 0f) }
             Ev.REGION -> {}
         }
     }
