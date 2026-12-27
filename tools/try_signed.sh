@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside a CI emulator with the exact signed APK people install: real touches only.
 set -u
-P=com.uruj.groundwave; mkdir -p shots; BAD=0; W=540; H=1200
+. tools/lock.sh; P=com.uruj.groundwave; mkdir -p shots; BAD=0; W=540; H=1200
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put global hide_error_dialogs 1
 adb shell wm size ${W}x${H}; adb shell wm density 210; sleep 12
 adb logcat -G 4M; adb logcat -c; adb logcat -b crash -c
@@ -26,6 +26,7 @@ waitfor "GW result" "NO RESULT"; sleep 2; shot 5_result; tap; sleep 1; tap; shot
 pausing && shot 7_paused; adb shell input keyevent HOME; sleep 3; open; sleep 3; shot 8_back; press RESUME
 adb shell input keyevent BACK; sleep 1; shot 9_back_key
 for r in 1 2 3; do adb shell input keyevent HOME; sleep 2; open; sleep 3; done; adb shell pidof $P >/dev/null || bad "GONE AFTER RESUME"
+press RESUME; for where in playing paused title; do echo "== lock while $where"; lock_test $P 2>&1 | tee -a shots/lock.txt; [ ${PIPESTATUS[0]} = 0 ] || { bad "LOCK while $where"; open; sleep 8; }; shot 9_lock_$where; [ $where = playing ] && now | grep -q RESUME && press RESUME && sleep 1 && adb shell input keyevent BACK; [ $where = paused ] && press Main; done
 adb shell am kill $P; adb shell am force-stop $P; open; sleep 12; shot 10_after_kill
 adb logcat -d > shots/logcat.txt; adb logcat -b crash -d > shots/crash.txt; grep -E "Groundwave|AndroidRuntime|FATAL" shots/logcat.txt | grep -v "GW buttons" | tail -40
 grep -q "$P" shots/crash.txt && { head -40 shots/crash.txt; bad CRASHED; }
