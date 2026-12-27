@@ -55,7 +55,7 @@ class Renderer : Disposable {
         val st = gl.glCheckFramebufferStatus(GL20.GL_FRAMEBUFFER); gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, was.get(0)); if (st != GL20.GL_FRAMEBUFFER_COMPLETE) Gdx.app.error("Groundwave", "GW no shadows: $st")
     }
 
-    private fun solid(f: List<Float>, ix: List<Int>, n: Int) = Mesh(true, f.size / 7, ix.size, Gl.attr(4, "a_corner"), Gl.attr(3, "a_nor")).apply { setVertices(f.toFloatArray()); setIndices(ShortArray(ix.size) { ix[it].toShort() }); enableInstancedRendering(false, most[n], Gl.attr(4, "i_at"), Gl.attr(4, "i_size"), Gl.attr(4, "i_turn"), Gl.attr(4, "i_col"), Gl.attr(2, "i_rest")) }
+    private fun solid(f: List<Float>, ix: List<Int>, n: Int) = Mesh(true, f.size / 7, ix.size, Gl.attr(4, "a_corner"), Gl.attr(3, "a_nor")).apply { setVertices(f.toFloatArray()); setIndices(ShortArray(ix.size) { ix[it].toShort() }); enableInstancedRendering(false, most[n], Gl.attr(4, "i_at"), Gl.attr(4, "i_size"), Gl.attr(4, "i_turn"), Gl.attr(4, "i_col")) }
     /** A box with soft edges: every corner three times, once for each side it belongs to, so the edges between them catch the light. */
     private fun box(): Mesh {
         val f = ArrayList<Float>(); val ix = ArrayList<Int>()
@@ -163,7 +163,7 @@ class Renderer : Disposable {
 
     private fun put(mesh: Int, x: Float, y: Float, z: Float, mat: Float, w: Float, h: Float, d: Float, taper: Float, qx: Float, qy: Float, qz: Float, qw: Float, r: Float, g: Float, b: Float, white: Float = 0f, wide: Float = 1f, tall: Float = 1f) {
         if (solidN[mesh] >= most[mesh]) return; val k = solidN[mesh]++ * N; val a = solidV[mesh]
-        a[k] = x - ox; a[k + 1] = y; a[k + 2] = z; a[k + 3] = mat; a[k + 4] = w; a[k + 5] = h; a[k + 6] = d; a[k + 7] = taper; a[k + 8] = qx; a[k + 9] = qy; a[k + 10] = qz; a[k + 11] = qw; a[k + 12] = r; a[k + 13] = g; a[k + 14] = b; a[k + 15] = white; a[k + 16] = wide; a[k + 17] = tall
+        a[k] = x - ox; a[k + 1] = y; a[k + 2] = z; a[k + 3] = mat; a[k + 4] = w; a[k + 5] = h; a[k + 6] = d; a[k + 7] = taper; a[k + 8] = qx; a[k + 9] = qy; a[k + 10] = qz; a[k + 11] = qw; a[k + 12] = r; a[k + 13] = g; a[k + 14] = b; a[k + 15] = white
     }
 
     /** Every solid thing of this frame as a list of boxes, tubes and balls. */
@@ -243,5 +243,5 @@ class Renderer : Disposable {
     }
 
     override fun dispose() { scene?.dispose(); bloom.dispose(); full.dispose(); noise.dispose(); white.dispose(); listOf(sSky, sGround, sToy, sDepth, sSpark, sTrail, sFinal).forEach { it.dispose() }; solids.forEach { it.dispose() }; sparks.dispose(); trail.dispose(); skin.dispose(); Gdx.gl.glDeleteTexture(tex); Gdx.gl.glDeleteTexture(shadowTex); Gdx.gl.glDeleteFramebuffer(shadowFb) }
-    private companion object { const val SHADOW = 1024; const val N = 18 }
+    private companion object { const val SHADOW = 1024; const val N = 16 }
 }

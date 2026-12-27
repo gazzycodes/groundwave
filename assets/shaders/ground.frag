@@ -21,7 +21,6 @@ void main() {
         float road = smoothstep(2.05 + px, 2.05 - px, abs(g.y)); vec3 rain = 0.5 + 0.5 * cos(6.283 * (w0.x * 0.03 - u_time * 0.35 + vec3(0.0, 0.33, 0.67))); c = mix(c, rain * 0.9, road * 0.85);
     }
     float wide = smoothstep(1.62 + px, 1.62 - px, abs(g.y)); vec3 pad = vec3(0.0); float lit = 0.0;
-    if (wide > 0.0) for (int i = 0; i < 3; i++) { vec4 q = u_pad[i]; if (q.z <= 0.0) continue; float k = (g.x - q.x) / (q.y - q.x); float in0 = smoothstep(-px, px, g.x - q.x) * smoothstep(px, -px, g.x - q.y); float s = abs(fract((g.x - abs(g.y) * -0.75 - q.y) * 0.62 - u_time * 1.6) - 0.5) * 2.0; float arrow = smoothstep(0.42 - px, 0.42 + px, s); lit = max(lit, in0 * wide * q.z * mix(0.50, 1.0, arrow) * mix(0.72, 1.0, k)); pad += in0 * mix(vec3(1.0, 0.98, 0.92), u_hot, clamp(k * 1.25, 0.0, 1.0)) * (1.0 + 0.5 * q.w * arrow); }
     float sh = shade(v_p, n); float ndl = max(dot(n, u_sunDir), 0.0); float thru = pow(max(dot(-e, normalize(u_sunDir + n * 0.6)), 0.0), 2.0) + up * 0.55;
     vec3 col = c * (u_amb * (0.75 + 0.25 * n.y) + u_sun * ndl * mix(0.34, 1.0, sh)) + u_jelly2 * u_sun * thru * 0.35 * mix(0.5, 1.0, sh);
     col = mix(col, pad * mix(0.62, 1.0, sh), clamp(lit, 0.0, 1.0) * 0.92);
