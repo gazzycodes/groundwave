@@ -45,7 +45,7 @@ class SimTest {
                 events.clear()
             } }
     }
-    @Test fun aHitHandsOverItsPushAndMakesNone() { var n = 0; for (seed in 1L..10L) { val s = Sim(seed); while (!s.dead && s.time < 30f) { if (near(s, 0.05f)) s.tap(); s.step(); for (e in s.events) if (e.type == Ev.CHAIN) { n++; val t = e.thing!!; if (t.state == Thing.State.AIR) assertTrue(abs(t.vx) < Tuning.SHOT * 2.2f && t.vy <= 24f) }; s.events.clear() } }; assertTrue("only $n hits", n > 60) }
+    @Test fun aHitHandsOverItsPushAndMakesNone() { var n = 0; for (seed in 1L..10L) { val s = Sim(seed); while (!s.dead && s.time < 30f) { if (near(s, 0.05f)) s.tap(); s.step(); for (e in s.events) if (e.type == Ev.CHAIN) { n++; val t = e.thing!!; if (t.state == Thing.State.AIR) assertTrue(abs(t.vx) < 45f && t.vy <= 24f) }; s.events.clear() } }; assertTrue("only $n hits", n > 60) }
     /** A thumb that taps a quarter of a second early, like the first player's, gets somewhere. */
     @Test fun anEarlyThumbHasAGoodRun() { val t = (1L..20L).map { i -> val b = Bot(i, 0.10f, 0.01f, 0.25f); val s = play(i * 91, 120f) { q, _ -> b.press(q) }; s.time to s.skies }; assertTrue(t.map { it.first }.sorted()[10] > 40f); assertTrue(t.count { it.second > 0 } >= 14) }
     @Test fun aBossIsAlwaysReachedAndTheCityGetsFaster() { for (seed in 1L..8L) { val s = Sim(seed); var rip = 0; while (!s.dead && s.time < 80f && s.city < 3) { if (near(s, 0.05f) && (seed % 2 == 0L || !s.big)) s.tap(); val c = s.city; val v = s.pace; s.step(); for (e in s.events) if (e.type == Ev.RIP) rip++; if (s.city > c) assertTrue(s.pace > v); s.events.clear() }; assertEquals("seed $seed", 3, s.city); assertEquals(2, rip) } }

@@ -32,7 +32,7 @@ class Thing(val kind: Kind, var x: Float, var z: Float, val h: Float, val w: Flo
     /** Where it likes to fly, seen from you, how often it touched the ground since the last kick, and how small it has become. */
     var ox = 0f; var oz = 0f; var touched = 0; var size = 1f
     /** The slam that will throw it again when it comes down. Nothing happens to it before the ground has it. */
-    var next: Grade? = null; var hops = 0
+    var next: Grade? = null; var until = 0f; var hops = 0
     /** Squash and stretch: over 0 is taller. A spring, for the eye only. */
     var sq = 0f; var vsq = 0f; var rock = 0f
     /** When the wave gets here, and how good the slam was that sent it. */
@@ -170,7 +170,7 @@ class Sim(val seed: Long = 1L) {
         ground.slam(x, 4.6f * power)
         for (t in row) { val d = max(0f, gap(t)); if (d < reach(t) || t === first && g == Grade.CLUTCH || big) { t.state = Thing.State.HIT; t.at = time + d / Tuning.WAVE * 0.8f; t.by = g } else { t.failed = true; t.rock = 1f; t.at = time + d / Tuning.WAVE; events += Event(Ev.ROCK, t.x, 0f, 0f, 0f, t) } }
         // the ground is awake now: whatever comes down on it is thrown again. A slam that fell short, or was wasted on an empty street, wakes nothing
-        var n = 0; if (g != Grade.SOON && g != Grade.FREE) for (t in sky) { t.next = if (t.next != null && t.next!!.ordinal > g.ordinal) t.next else g; n++ }
+        var n = 0; if (g != Grade.SOON && g != Grade.FREE) for (t in sky) { t.next = if (t.next != null && t.until > time && t.next!!.ordinal > g.ordinal) t.next else g; t.until = max(t.until, time + Tuning.AWAKE); n++ }
         score += n.toLong() * max(1, g.times); gained += n * max(1, g.times)
         // a close one also takes some of the city beside the road with it
         if (g.extra > 0) { val near = things.filter { it.kind == Thing.Kind.CITY && it.state == Thing.State.STAND && it.z > 0f && it.z < 22f && it.x - x > 0f && it.x - x < 16f }.sortedBy { (it.x - x) + it.z * 0.6f }; for (t in near.take(g.extra)) { t.state = Thing.State.HIT; t.at = time + (t.x - x) / Tuning.WAVE; t.by = g } }
@@ -194,7 +194,7 @@ class Sim(val seed: Long = 1L) {
     /** Low and flat down the street, so that it meets the next one. */
     private fun fire(t: Thing) {
         val k = if (t.by == Grade.GREAT) 0.84f else if (t.by == Grade.CLUTCH) 1.2f else 1f
-        t.vx = Tuning.SHOT * k * (0.75f + 0.25f * pace) + 3f * t.seed; t.vy = 8.5f + 2.5f * t.seed; t.vz = 0f; t.ax = 0f; t.az = 1f; t.spin = -6.5f - 3f * t.seed; t.shot = true; t.next = t.by; t.air = 0f; t.vsq = 7f
+        t.vx = Tuning.SHOT * k * (0.75f + 0.25f * pace) + 3f * t.seed; t.vy = 8.5f + 2.5f * t.seed; t.vz = 0f; t.ax = 0f; t.az = 1f; t.spin = -6.5f - 3f * t.seed; t.shot = true; t.next = t.by; t.until = time + 2.5f; t.air = 0f; t.vsq = 7f
     }
 
     /** Anything that flies really hits what stands in its way, and hands over its push. What gets enough of it flies too, and can hit the next. */
@@ -209,13 +209,17 @@ class Sim(val seed: Long = 1L) {
                 // the way out is the shortest one: over the roof, or off one of the walls
                 var nx = 0f; var ny = 0f; var nz = 0f; if (py < px && py < pz) ny = 1f else if (px < pz) nx = if (dx > 0f) 1f else -1f else nz = if (dz > 0f) 1f else -1f
                 val vn = a.vx * nx + (a.vy - t.vy) * ny + a.vz * nz; if (vn >= 0f) continue
-                val ma = a.mass; val mt = t.mass; val j = -(1f + Tuning.SPRINGY) * vn * ma * mt / (ma + mt); val s = j / mt
-                a.vx += nx * j / ma; a.vy += ny * j / ma; a.vz += nz * j / ma; a.x += nx * px; a.y += ny * py; a.z += nz * pz; a.vsq = -6f; a.shot = false
-                if (nx != 0f) { a.vy = max(a.vy, 7f); a.vz += 5f; if (a.next == null) a.next = a.by } else if (ny > 0f && a.next != null) toss(a, a.next, a.y + a.h * k - high)
-                if (s > Tuning.LOOSE * (1f + 0.5f * t.heavy)) knock(t, a, -nx * s, -nz * s, if (ny > 0f) 0.72f * s + 3f else if ((t.seed * 7f) % 1f < 0.45f) 0.20f * s + 4.5f else 0.35f * s + 10f, nx != 0f) else { t.rock = 1f; t.vsq -= 0.5f * s; events += Event(Ev.BONK, (a.x + t.x) * 0.5f, cy, (a.z + t.z) * 0.5f, s, t) }
+                val ma = a.mass; val mt = t.mass; val j = -(1f + Tuning.SPRINGY) * vn * ma * mt / (ma + mt); val s = min(j / mt, 44f)
+                a.vx += nx * j / ma; a.vy += ny * j / ma; a.vz += nz * j / ma; a.x += nx * px; a.y += ny * py; a.z += nz * pz; a.vsq = -6f; val first = a.shot; a.shot = false
+                if (nx != 0f) { a.vy = max(a.vy, 7f); a.vz += 5f; if (first) { a.next = a.by; a.until = time + 2.5f } }
+                // a roof is ground like any other: it is thrown again, bounces once, or breaks
+                var broken = false; if (ny > 0f) { val g = if (a.until > time) a.next else null; val foot = a.y + a.h * k - high; if (g != null) { toss(a, g, foot); a.touched = 0; events += Event(Ev.KICK, a.x, foot, a.z, a.h, a, g) } else if (a.touched == 0) { a.touched = 1; toss(a, null, foot); events += Event(Ev.BOUNCE, a.x, foot, a.z, a.h, a) } else broken = true }
+                if (s > Tuning.LOOSE * (1f + 0.5f * t.heavy)) knock(t, a, -nx * s, -nz * s, if (ny > 0f) 0.72f * s + 3f else if ((t.seed * 7f) % 1f < 0.45f) 0.20f * s + 4.5f else 0.35f * s + 10f, nx != 0f) else { if (s > 2f) { t.rock = 1f; t.vsq -= 0.5f * s }; if (ny == 0f) events += Event(Ev.BONK, (a.x + t.x) * 0.5f, cy, (a.z + t.z) * 0.5f, s, t) }
+                if (broken) { a.state = Thing.State.GONE; events += Event(Ev.LOST, a.x, cy - high, a.z, a.h, a) }
                 break
             }
         }
+        sky.removeAll { it.state == Thing.State.GONE }
     }
 
     private fun knock(t: Thing, by: Thing, vx: Float, vz: Float, vy: Float, flat: Boolean) {
@@ -224,7 +228,7 @@ class Sim(val seed: Long = 1L) {
         if (sky.size >= Tuning.FULL) { t.state = Thing.State.GONE; events += Event(Ev.BURST, t.x, t.y + t.h * 0.5f, t.z, 1f, t) }
         else {
             t.state = Thing.State.AIR; t.touched = 0; t.turn = 0f; t.air = 0f; slot++; joined++; t.ox = 3.5f + ((slot * 0.618034f) % 1f) * 14f; t.oz = 5f + ((slot * 0.7548777f) % 1f) * 16f
-            t.vx = vx; t.vy = min(24f, vy); t.vz = vz; t.vsq = 7f; t.next = g; t.shot = flat; sky += t
+            t.vx = vx; t.vy = min(24f, vy); t.vz = vz; t.vsq = 7f; t.next = g; t.until = time + 2.5f; t.shot = flat; sky += t
             // it turns the way it was pushed
             val l = sqrt(vx * vx + vz * vz); if (l > 2f) { t.ax = -vz / l; t.az = vx / l; t.spin = -min(8f, 2.5f + l * 0.2f) } else { t.ax = 0f; t.az = 1f; t.spin = if (t.seed < 0.5f) 2.6f else -2.6f }
         }
@@ -334,7 +338,7 @@ class Sim(val seed: Long = 1L) {
             val f = floor(t.x, t.z); val low = t.y + t.h * t.size * 0.5f - under(t)
             if (!big && low < f && t.vy < 0f) {
                 t.y += f - low; t.vsq = -9f; t.shot = false
-                if (t.next != null && !dead) { val g = t.next!!; toss(t, g, f); events += Event(Ev.KICK, t.x, f, t.z, t.h, t, g) }
+                if (t.next != null && t.until > time && !dead) { val g = t.next!!; toss(t, g, f); events += Event(Ev.KICK, t.x, f, t.z, t.h, t, g) }
                 else if (t.touched == 0 && !dead) { t.touched = 1; toss(t, null, f); events += Event(Ev.BOUNCE, t.x, f, t.z, t.h, t); i++; continue }
                 else { t.state = Thing.State.GONE; events += Event(Ev.LOST, t.x, f, t.z, t.h, t); sky.removeAt(i); continue }
                 t.touched = 0

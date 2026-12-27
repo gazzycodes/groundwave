@@ -41,6 +41,8 @@ object Tuning {
 
     // the city in the air
     const val FALL = 17f
+    /** So long the ground stays awake after a slam. What lands later only bounces, and what lands twice on sleeping ground breaks. */
+    const val AWAKE = 0.95f
     const val FIRST_SKY = 22          // buildings in the air at once that fill the sky the first time
     const val MORE_SKY = 6
     const val MOST_SKY = 46

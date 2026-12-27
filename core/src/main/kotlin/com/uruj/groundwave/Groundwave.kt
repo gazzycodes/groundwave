@@ -184,7 +184,7 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         val still = (mode == Mode.PAUSE || mode == Mode.SETTINGS) && quiet > 1.2f || mode == Mode.RESULT && since > 6f && quiet > 6f || mode == Mode.TITLE && quiet > 45f
         if (still && Gdx.graphics.isContinuousRendering && bot == null) { Gdx.graphics.isContinuousRendering = false; audio?.hush() }
     }
-    private var deadFor = 0f; private var stomp = 0f
+    private var deadFor = 0f; private var stomp = 0f; private var bonked = 0f
 
     private fun pop(t: String, big: Int, x: Float, y: Float, c: Int, life: Float = 0.9f, size: Float = 1f, seat: Int = 0) {
         if (mode != Mode.PLAY) return; pops.removeAll { it.seat == seat }          // one word at a time in every place
@@ -220,7 +220,7 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
             Ev.KICK -> { a?.play("${w}_pop", 0.28f, 5f - e.k * 0.3f, pan); skyHop = max(skyHop, 0.5f) }
             Ev.CHAIN -> { val road = e.thing!!.lane; val up = min(14, e.n); a?.play("${w}_pop", if (road) 0.9f else 0.4f, up - (if (road) 6f else 0f), pan); a?.tone(up, if (road) 0.6f else 0.32f, pan); skyHop = 1f; if (road) { a?.play("rock", 0.7f, 3f, pan); buzz(26, 0.9f) }
                 if (e.n > 1) pop("CHAIN ${e.n}", 1, e.x, e.y + 5f, if (e.n > 9) 0xFF5FA8 else if (e.n > 4) 0xFF9A3D else 0x7CFFB0, 0.95f, 0.85f + 0.035f * min(14, e.n), 1) }
-            Ev.BONK -> a?.play("rock", 0.35f, 5f, pan)
+            Ev.BONK -> if (e.k > 2f && clock - bonked > 0.14f) { bonked = clock; a?.play("rock", 0.30f, 5f, pan) }
             Ev.BOSS -> { a?.play("rock", 0.9f, -7f); a?.play("rock", 0.9f, -5f, 0f, 0.3f) }
             Ev.RIP -> { a?.play("crash", 0.9f, -4f); a?.play("giant", 0.8f, 5f); for (i in 0..7) a?.tone(3 + i, 0.4f, 0f, 0.06f * i); pop(when (e.grade) { Grade.PERFECT -> "BOSS OUT! x3"; Grade.GREAT -> "BOSS OUT! x2"; else -> "BOSS OUT!" }, 2, 0f, 0f, 0xFFE24B, 1.1f, 1.1f, 2); buzz(180, 1f) }
         }

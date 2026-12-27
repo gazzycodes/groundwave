@@ -97,7 +97,7 @@ class Fx {
             Ev.CHAIN -> { val t = e.thing!!; val k = min(8, e.n); val road = t.lane; stop = max(stop, if (road) 0.045f else 0.012f); shake = max(shake, (if (road) 0.45f else 0.16f) + 0.03f * k); if (road) { shock(e.x, e.y, e.z, 0.5f, 1.0f); fringe = max(fringe, 0.012f); light(0.07f, hot); ring(e.x, e.z, 0.24f, 20f) }
                 spark(e.x, e.y, e.z - 1f, 0f, 0f, 0f, if (road) 3.4f else 2.0f, 0.13f, hot, 1.2f, 12f, 0f)
                 for (i in 0 until (if (road) 20 else 8)) { val a = rnd(0f, 6.283f); val b = rnd(-0.6f, 1.4f); val v = rnd(5f, if (road) 24f else 15f); val q = rnd(0.16f, if (road) 0.7f else 0.45f); piece(e.x, e.y, e.z, cos(a) * cos(b) * v + 6f, sin(b) * v + 5f, sin(a) * cos(b) * v, q, q * rnd(0.3f, 1.4f), q, colour(t), rnd(0.8f, 1.7f)) } }
-            Ev.BONK -> { for (i in 0..3) { val q = rnd(0.12f, 0.3f); piece(e.x, e.y, e.z, rnd(-6f, 9f), rnd(3f, 10f), rnd(-6f, 6f), q, q, q, colour(e.thing), rnd(0.6f, 1.1f)) } }
+            Ev.BONK -> if (e.k > 2f) { for (i in 0..3) { val q = rnd(0.12f, 0.3f); piece(e.x, e.y, e.z, rnd(-6f, 9f), rnd(3f, 10f), rnd(-6f, 6f), q, q, q, colour(e.thing), rnd(0.6f, 1.1f)) } }
             Ev.BOSS -> { shake = max(shake, 0.6f) }
             Ev.RIP -> { val k = 1f + 0.5f * e.grade!!.times; light(0.16f * k, hot); shock(e.x, 6f, 0f, 1.2f, 0.9f); shake = 1.3f; fringe = 0.03f; stop = 0.11f; slowmo(0.22f, 0.55f); burn(e.x, 0f, 1.6f, 44f); zoomTo = 0.06f
                 for (i in 0 until 70) { val a = rnd(0f, 6.283f); val v = rnd(5f, 24f); val q = rnd(0.3f, 1.3f); piece(e.x + cos(a) * 4f, rnd(0f, 3f), sin(a) * 4f, cos(a) * v, rnd(8f, 30f), sin(a) * v, q, q, q, if (i % 3 == 0) colour(e.thing) else jelly, rnd(1.0f, 2.0f), if (i % 3 == 0) 0 else 2) } }
