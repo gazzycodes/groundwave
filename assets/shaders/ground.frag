@@ -4,6 +4,12 @@ uniform vec3 u_deep, u_line, u_hot; uniform vec4 u_burn[4];     // x, depth, rad
 uniform vec4 u_pad[3];     // the strip before a house from where a slam still throws it: from, to, strength, how ripe
 uniform sampler2D u_noise; uniform float u_fever, u_ox;
 float drops(vec2 p, float size) { vec2 i = floor(p); vec2 f = fract(p) - 0.5; float r = hash(i); vec2 at = (vec2(hash(i + 3.1), hash(i + 7.7)) - 0.5) * 0.6; float d = length(f - at); float s = size * (0.35 + 0.65 * r); return step(0.45, r) * (smoothstep(s, s * 0.7, d) * 0.35 + smoothstep(s * 0.35, 0.0, length(f - at - s * vec2(-0.35, 0.35))) * 0.9); }
+// arrows on the road before a house. Plain sums on purpose: a loop with ways out of it here stopped the graphics of some Android emulators
+vec4 strip(vec4 q, vec2 g, float px) {
+    float k = clamp((g.x - q.x) / max(q.y - q.x, 0.01), 0.0, 1.0); float hit = smoothstep(-px, px, g.x - q.x) * (1.0 - smoothstep(-px, px, g.x - q.y)) * (1.0 - smoothstep(1.62 - px, 1.62 + px, abs(g.y)));
+    float s = abs(fract((g.x + abs(g.y) * 0.75 - q.y) * 0.62 - u_time * 1.6) - 0.5) * 2.0; float arrow = smoothstep(0.42 - px, 0.42 + px, s); float a = hit * q.z * mix(0.50, 1.0, arrow) * mix(0.72, 1.0, k);
+    return vec4(mix(vec3(1.0, 0.98, 0.92), u_hot, clamp(k * 1.25, 0.0, 1.0)) * (1.0 + 0.5 * q.w * arrow) * a, a);
+}
 void main() {
     vec3 n = normalize(v_n); vec3 to = u_eye - v_p; float far = length(to); vec3 e = to / far; vec2 g = v_rest.xz; vec2 w0 = vec2(g.x + u_ox, g.y); float px = far * 0.0022;
     float h = v_p.y; float up = clamp(h * 0.16, 0.0, 1.0);
@@ -20,11 +26,10 @@ void main() {
         vec2 q = w0 + 0.8 * vec2(sin(g.y * 0.22 + u_time * 0.6), sin(w0.x * 0.19 - u_time * 0.5)); vec2 k = abs(fract(q * 0.125) - 0.5) * 4.0 - 1.0; float ck = smoothstep(-px, px, k.x * 0.5) * 2.0 - 1.0; ck *= smoothstep(-px, px, k.y * 0.5) * 2.0 - 1.0; c = mix(c, u_deep, (ck * 0.5 + 0.5) * 0.80);
         float road = smoothstep(2.05 + px, 2.05 - px, abs(g.y)); vec3 rain = 0.5 + 0.5 * cos(6.283 * (w0.x * 0.03 - u_time * 0.35 + vec3(0.0, 0.33, 0.67))); c = mix(c, rain * 0.9, road * 0.85);
     }
-    float wide = smoothstep(1.62 + px, 1.62 - px, abs(g.y)); vec3 pad = vec3(0.0); float lit = 0.0;
-    if (wide > 0.0) for (int i = 0; i < 3; i++) { vec4 q = u_pad[i]; if (q.z <= 0.0) continue; float k = (g.x - q.x) / (q.y - q.x); float in0 = smoothstep(-px, px, g.x - q.x) * smoothstep(px, -px, g.x - q.y); float s = abs(fract((g.x - abs(g.y) * -0.75 - q.y) * 0.62 - u_time * 1.6) - 0.5) * 2.0; float arrow = smoothstep(0.42 - px, 0.42 + px, s); lit = max(lit, in0 * wide * q.z * mix(0.50, 1.0, arrow) * mix(0.72, 1.0, k)); pad += in0 * mix(vec3(1.0, 0.98, 0.92), u_hot, clamp(k * 1.25, 0.0, 1.0)) * (1.0 + 0.5 * q.w * arrow); }
+    vec4 pads = strip(u_pad[0], g, px) + strip(u_pad[1], g, px) + strip(u_pad[2], g, px);
     float sh = shade(v_p, n); float ndl = max(dot(n, u_sunDir), 0.0); float thru = pow(max(dot(-e, normalize(u_sunDir + n * 0.6)), 0.0), 2.0) + up * 0.55;
     vec3 col = c * (u_amb * (0.75 + 0.25 * n.y) + u_sun * ndl * mix(0.34, 1.0, sh)) + u_jelly2 * u_sun * thru * 0.35 * mix(0.5, 1.0, sh);
-    col = mix(col, pad * mix(0.62, 1.0, sh), clamp(lit, 0.0, 1.0) * 0.92);
+    col = mix(col, pads.rgb / max(pads.a, 0.001) * mix(0.62, 1.0, sh), clamp(pads.a, 0.0, 1.0) * 0.92);
     // bubbles caught inside, at two depths
     vec2 look = e.xz / max(e.y, 0.25); float near = exp(-far * 0.030); if (far < 58.0) col += u_jelly2 * (drops((w0 - look * 0.7) * 0.75, 0.30) * 0.35 + drops((w0 - look * 1.8) * 0.42 + 9.0, 0.34) * 0.22) * near * (0.4 + 0.6 * sh);
     // wet skin
