@@ -267,7 +267,7 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
             ui.text(p.text, f, (at.x * ui.w - w / 2).coerceIn(36f * u, max(36f * u, ui.w - w - 36f * u)), (at.y * ui.h + 90f * u * q).coerceIn(ui.h * 0.18f, ui.h * 0.80f), w, Align.left, p.r, p.g, p.b, a, s)
         }
         if (!sim.dead && ui.round(ui.w - d - 36f * u, ui.top - d, d, 0)) hold()
-        val l = lesson(); val y1 = ui.h * 0.245f
+        val l = lesson(); val y1 = ui.h * 0.155f          // under the road, so it never covers what it talks about
         if (l in 0f..0.17f) ui.center("TAP!", ui.title, y1 + 90f * u, 1f, 0.89f, 0.30f, 1f, 1f + 0.08f * sin(clock * 24f))
         else if (l >= 0f) { val t = if (sim.slams == 0) "Fly close to the building" else "Closer is better"; ui.center(t, ui.big, y1 + 40f * u, scale = min(1f, (ui.w - 70f * u) / (ui.width(t, ui.big) + 1f))) }
     }
