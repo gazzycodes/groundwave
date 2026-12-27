@@ -12,6 +12,8 @@ class Save {
     var best: Long by L("best2"); var most: Int by I("most2"); var skies: Int by I("skies2"); var runs: Int by I("runs2")
     /** Everything ever thrown. It opens the next world. */
     var thrown: Int by I("thrown2")
+    /** The longest chain and the furthest city. */
+    var chain: Int by I("chain3"); var city: Int by I("city3")
     /** The world chosen last, and how many worlds you were already shown as open. */
     var world: String by S("world"); var shown: Int by I("shown2")
     /** Buildings thrown while the lesson was running. The lesson is over at [LESSON]. */

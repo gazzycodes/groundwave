@@ -15,4 +15,4 @@ float shade(vec3 p, vec3 n) {
     a += textureLod(u_shadow, vec3(s.xy + vec2(-0.6, -0.35) * k, s.z), 0.0); a += textureLod(u_shadow, vec3(s.xy + vec2(0.6, 0.35) * k, s.z), 0.0);
     return mix(1.0, a * 0.5, edge);
 }
-vec3 veil(vec3 c, float far) { float m = far * 0.0085; return mix(c, u_haze * 1.45, 1.0 - exp(-m * m)); }
+vec3 veil(vec3 c, float far) { float m = far * 0.0074; return mix(c, u_haze * 1.45, 1.0 - exp(-m * m)); }

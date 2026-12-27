@@ -13,9 +13,10 @@ Needs Android 8 or newer. The game asks for one permission, vibration, and never
 ## How it plays
 
 - **Tap** just before a building. The closer the slam, the more of the city flies and the more it pays.
-- **Too far away** and the wave dies before it gets there. Bigger buildings need you closer. **Too late** and you crash. A tap that comes a hair late still saves you, and is worth the most.
-- **What you threw stays up** as long as your slams keep kicking it. Every slam pays for everything that is in the air.
-- **Fill the sky** and you are a giant for a few seconds: run through everything, then get paid for all of it. Then the light changes and the next sky needs more.
+- **Arrows on the road** show from where a slam still throws the next building. Tap before them and the wave dies on the way. Bigger buildings have shorter arrows. **Too late** and you crash. A tap that comes a hair late still saves you, and is worth the most.
+- **What you threw stays up** as long as your slams keep the ground awake when it lands. Every slam pays for everything that is in the air.
+- **Buildings hit buildings.** A perfect slam fires one down the street. What it hits flies too, and can hit the next. It is all one collision after another, never a script, and every hit of a chain pays more than the last.
+- **Fill the sky** and you are a giant: run through everything until you meet the boss tower, and rip it out. The closer you slam, the more it all pays. Then comes the next city, faster and stricter.
 - **Three worlds**: a toy city, a reef at midnight, and a fever dream. Throwing buildings opens them.
 - **There is no song.** Every slam starts a bar with a drum and a chord, and everything in the air plays a note of it.
 
@@ -38,6 +39,6 @@ gradle :core:test                   # the rules, checked with bots
 gradle :android:assembleRelease     # needs the Android SDK
 ```
 
-`desktop` also has `Balance` (bots play and print how it went), `Tour` (presses every button and saves each screen), `Shots` (saves real frames), `Ends` (the moment a run ends), `Hear` (records what a run sounds like), `Soak` (hours of wild tapping), `Icon` and `Cost` (what a frame costs).
+`desktop` also has `Balance` (bots play and print how it went), `Fit` (thumbs that tap as early as real testers do), `Tour` (presses every button and saves each screen), `Shots` (saves real frames), `Ends` (the moment a run ends), `Hear` (records what a run sounds like), `Soak` (hours of wild tapping), `Icon` and `Cost` (what a frame costs).
 
 The font is Lilita One, under the SIL Open Font License (`assets/fonts/OFL.txt`).

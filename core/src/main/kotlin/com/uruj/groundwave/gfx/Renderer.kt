@@ -27,7 +27,7 @@ class Renderer : Disposable {
     private val sSky = Gl.shader("sky", "sky"); private val sGround = Gl.shader("ground", "ground"); private val sToy = Gl.shader("toy", "toy"); private val sDepth = Gl.shader("toy", "depth"); private val sSpark = Gl.shader("spark", "spark"); private val sTrail = Gl.shader("trail", "trail"); private val sFinal = Gl.shader("full", "final")
     private val corner = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
     private val sparkV = FloatArray((Fx.MOST + 8) * 12); private val sparks = Mesh(true, 4, 0, Gl.attr(2, "a_corner")).apply { setVertices(corner); enableInstancedRendering(false, Fx.MOST + 8, Gl.attr(4, "i_at"), Gl.attr(4, "i_color"), Gl.attr(4, "i_run")) }
-    private val most = intArrayOf(1500, 900, 1100); private val solidV = Array(3) { FloatArray(most[it] * 16) }; private val solidN = IntArray(3); private val solids = arrayOf(box(), tube(18), ball(16, 11))
+    private val most = intArrayOf(1500, 900, 1100); private val solidV = Array(3) { FloatArray(most[it] * N) }; private val solidN = IntArray(3); private val solids = arrayOf(box(), tube(18), ball(16, 11))
     private val trailV = FloatArray(Fx.TRAIL * 2 * 9); private val trail = Mesh(false, Fx.TRAIL * 2, 0, Gl.attr(3, "a_pos"), Gl.attr(4, "a_color"), Gl.attr(2, "a_uv"))
     private val skin = sheet(); private var cells = 0
     private val tex: Int; private val skinV = BufferUtils.newFloatBuffer(Tuning.CELLS * 2)
@@ -55,7 +55,7 @@ class Renderer : Disposable {
         val st = gl.glCheckFramebufferStatus(GL20.GL_FRAMEBUFFER); gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, was.get(0)); if (st != GL20.GL_FRAMEBUFFER_COMPLETE) Gdx.app.error("Groundwave", "GW no shadows: $st")
     }
 
-    private fun solid(f: List<Float>, ix: List<Int>, n: Int) = Mesh(true, f.size / 7, ix.size, Gl.attr(4, "a_corner"), Gl.attr(3, "a_nor")).apply { setVertices(f.toFloatArray()); setIndices(ShortArray(ix.size) { ix[it].toShort() }); enableInstancedRendering(false, most[n], Gl.attr(4, "i_at"), Gl.attr(4, "i_size"), Gl.attr(4, "i_turn"), Gl.attr(4, "i_col")) }
+    private fun solid(f: List<Float>, ix: List<Int>, n: Int) = Mesh(true, f.size / 7, ix.size, Gl.attr(4, "a_corner"), Gl.attr(3, "a_nor")).apply { setVertices(f.toFloatArray()); setIndices(ShortArray(ix.size) { ix[it].toShort() }); enableInstancedRendering(false, most[n], Gl.attr(4, "i_at"), Gl.attr(4, "i_size"), Gl.attr(4, "i_turn"), Gl.attr(4, "i_col"), Gl.attr(2, "i_rest")) }
     /** A box with soft edges: every corner three times, once for each side it belongs to, so the edges between them catch the light. */
     private fun box(): Mesh {
         val f = ArrayList<Float>(); val ix = ArrayList<Int>()
@@ -84,7 +84,7 @@ class Renderer : Disposable {
     /** The grid of the skin: fine near your road and near you, coarse where it is far away. */
     private fun sheet(): Mesh {
         val xs = ArrayList<Float>(); var x = -34f; while (x < 118f) { xs += x; x += if (x < 34f) 0.4f else if (x < 60f) 0.8f else 2.4f }
-        val zs = ArrayList<Float>(); var z = -26f; while (z < 100f) { zs += z; z += if (z < -5f) 1.4f else if (z < 10f) 0.5f else if (z < 26f) 0.8f else if (z < 60f) 2.2f else 8f }
+        val zs = ArrayList<Float>(); var z = -62f; while (z < 100f) { zs += z; z += if (z < -44f) 5f else if (z < -26f) 2.2f else if (z < -5f) 1.4f else if (z < 10f) 0.5f else if (z < 26f) 0.8f else if (z < 60f) 2.2f else 8f }
         val f = FloatArray(xs.size * zs.size * 2); var k = 0; for (b in zs) for (a in xs) { f[k++] = a; f[k++] = b }
         val ix = ShortArray((xs.size - 1) * (zs.size - 1) * 6); k = 0; val w = xs.size
         for (j in 0 until zs.size - 1) for (i in 0 until w - 1) { val q = j * w + i; for (m in intArrayOf(q, q + 1, q + w + 1, q + w + 1, q + w, q)) ix[k++] = m.toShort() }
@@ -122,7 +122,7 @@ class Renderer : Disposable {
         val cx = floor((bx - ox + 17f) / 0.5f) * 0.5f; sunCam.position.set(cx + lx / ll * 70f, 4f + ly / ll * 70f, -(9f + lz / ll * 70f)); sunCam.direction.set(-lx, -ly, lz).nor(); sunCam.up.set(0f, 0f, -1f); sunCam.update()
         Gl.opaque(); gl.glEnable(GL20.GL_DEPTH_TEST); gl.glDepthFunc(GL20.GL_LEQUAL); gl.glDepthMask(true); gl.glDisable(GL20.GL_CULL_FACE)
         val was = binding(); gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, shadowFb); gl.glViewport(0, 0, SHADOW, SHADOW); gl.glClear(GL20.GL_DEPTH_BUFFER_BIT)
-        gl.glEnable(GL20.GL_POLYGON_OFFSET_FILL); gl.glPolygonOffset(1.5f, 3f); sDepth.bind(); sDepth.setUniformMatrix("u_vp", sunCam.combined); for (i in 0..2) if (solidN[i] > 0) { solids[i].setInstanceData(solidV[i], 0, solidN[i] * 16); solids[i].render(sDepth, GL20.GL_TRIANGLES) }; gl.glDisable(GL20.GL_POLYGON_OFFSET_FILL)
+        gl.glEnable(GL20.GL_POLYGON_OFFSET_FILL); gl.glPolygonOffset(1.5f, 3f); sDepth.bind(); sDepth.setUniformMatrix("u_vp", sunCam.combined); for (i in 0..2) if (solidN[i] > 0) { solids[i].setInstanceData(solidV[i], 0, solidN[i] * N); solids[i].render(sDepth, GL20.GL_TRIANGLES) }; gl.glDisable(GL20.GL_POLYGON_OFFSET_FILL)
         gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, was); mark?.invoke("shadow")
 
         scene.begin(); gl.glClearColor(0f, 0f, 0f, 1f); gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
@@ -136,6 +136,8 @@ class Renderer : Disposable {
         noise.bind(1); gl.glActiveTexture(GL20.GL_TEXTURE0); gl.glBindTexture(GL20.GL_TEXTURE_2D, tex)
         val p = sGround; lit(p); p.setUniformi("u_skin", 0); p.setUniformi("u_noise", 1); val base = floor(bx / 0.4f) * 0.4f; p.setUniformf("u_base", base - ox); p.setUniformf("u_first", g.first.toFloat()); p.setUniformf("u_ox", ox); set3(p, "u_deep", fx.pal[7]); set3(p, "u_line", fx.pal[8]); set3(p, "u_hot", w.hot)
         for (i in 0..3) { val q = fx.rings[i]; p.setUniformf(ringN[i], q.x - ox, q.r, q.k, q.z); val b = fx.burns[i]; p.setUniformf(burnN[i], b.x - ox, b.z, b.r, b.k) }
+        var pads = 0; for (o in s.things) { if (pads == 3) break; if (!o.lane || o.state != Thing.State.STAND || o.x < bx) continue; val far = o.x - bx; if (far > 62f) continue; val e = o.px + (o.x - o.px) * alpha - o.w * 0.5f; val a = e - (if (o.boss) Tuning.RUN * s.pace * Tuning.STOMP * 0.9f else s.reach(o)) - br; p.setUniformf(padN[pads++], a - ox, e - ox, min(1f, (62f - far) / 14f) * (if (s.big && !o.boss) 0f else 1f), if (bx > a) 1f else 0f) }
+        while (pads < 3) p.setUniformf(padN[pads++], 0f, 1f, 0f, 0f)
         skin.render(p, GL20.GL_TRIANGLES, 0, cells); mark?.invoke("ground")
 
         gl.glDepthMask(false)
@@ -157,33 +159,33 @@ class Renderer : Disposable {
     private fun gl() = Gdx.graphics.deltaTime
     /** Set by the bench, which has a clock of its own. */
     var step = 0f
-    private val tmp = Vector3(); private val ringN = Array(4) { "u_ring[$it]" }; private val burnN = Array(4) { "u_burn[$it]" }; private val shockN = Array(3) { "u_shock[$it]" }
+    private val tmp = Vector3(); private val ringN = Array(4) { "u_ring[$it]" }; private val padN = Array(3) { "u_pad[$it]" }; private val burnN = Array(4) { "u_burn[$it]" }; private val shockN = Array(3) { "u_shock[$it]" }
 
-    private fun put(mesh: Int, x: Float, y: Float, z: Float, mat: Float, w: Float, h: Float, d: Float, taper: Float, qx: Float, qy: Float, qz: Float, qw: Float, r: Float, g: Float, b: Float, white: Float = 0f) {
-        if (solidN[mesh] >= most[mesh]) return; val k = solidN[mesh]++ * 16; val a = solidV[mesh]
-        a[k] = x - ox; a[k + 1] = y; a[k + 2] = z; a[k + 3] = mat; a[k + 4] = w; a[k + 5] = h; a[k + 6] = d; a[k + 7] = taper; a[k + 8] = qx; a[k + 9] = qy; a[k + 10] = qz; a[k + 11] = qw; a[k + 12] = r; a[k + 13] = g; a[k + 14] = b; a[k + 15] = white
+    private fun put(mesh: Int, x: Float, y: Float, z: Float, mat: Float, w: Float, h: Float, d: Float, taper: Float, qx: Float, qy: Float, qz: Float, qw: Float, r: Float, g: Float, b: Float, white: Float = 0f, wide: Float = 1f, tall: Float = 1f) {
+        if (solidN[mesh] >= most[mesh]) return; val k = solidN[mesh]++ * N; val a = solidV[mesh]
+        a[k] = x - ox; a[k + 1] = y; a[k + 2] = z; a[k + 3] = mat; a[k + 4] = w; a[k + 5] = h; a[k + 6] = d; a[k + 7] = taper; a[k + 8] = qx; a[k + 9] = qy; a[k + 10] = qz; a[k + 11] = qw; a[k + 12] = r; a[k + 13] = g; a[k + 14] = b; a[k + 15] = white; a[k + 16] = wide; a[k + 17] = tall
     }
 
     /** Every solid thing of this frame as a list of boxes, tubes and balls. */
     private fun gather(s: Sim, fx: Fx, alpha: Float, bx: Float, by: Float, br: Float) {
         solidN.fill(0); val w = fx.world; val t = fx.time
         fun thing(q: Thing) {
-            val x = q.px + (q.x - q.px) * alpha; val z = q.pz + (q.z - q.pz) * alpha; val y = q.py + (q.y - q.py) * alpha; if (x < bx - 26f || x > bx + 100f) return
+            val x = q.px + (q.x - q.px) * alpha; val z = q.pz + (q.z - q.pz) * alpha; val y = q.py + (q.y - q.py) * alpha; if (x < bx - 26f || x > bx + (if (q.boss) 130f else 100f)) return
             if (q.look == null || q.lookOf != w.kind + 1) { q.look = w.model(q); q.lookOf = w.kind + 1 }
-            @Suppress("UNCHECKED_CAST") val m = q.look as List<Part>; val sy = 1f + q.sq; val sx = 1f - 0.45f * q.sq; val air = q.state == Thing.State.AIR; val size = q.size
+            @Suppress("UNCHECKED_CAST") val m = q.look as List<Part>; val sy = 1f + q.sq; val sx = 1f - 0.45f * q.sq; val air = q.state == Thing.State.AIR; val size = if (q.boss) 1f else q.size; val ripe = if (q.lane && !q.boss && q.state == Thing.State.STAND && !s.dead && x > bx && !s.big) s.ripe(q) else 0f
             // standing things lean and rock about their foot, flying ones turn about their middle
             var ax = q.ax; var az = q.az; var a = q.pturn + (q.turn - q.pturn) * alpha; val pivot = if (air) q.h * 0.5f * size else 0f
-            if (!air) { ax = 0f; az = 1f; a = 0.16f * q.rock * sin(t * 21f + q.seed * 6f); if (q.lane && q.failed) a -= 0.05f }
-            val c = cos(a * 0.5f); val n = sin(a * 0.5f); val qx = ax * n; val qz = az * n; val far = x - bx > 45f || z > 34f; val white = if (q.lane && q.state == Thing.State.HIT) 0.12f else if (air && q.air < 0.10f) 0.8f * (1f - q.air / 0.10f) else 0f
+            if (!air) { ax = 0f; az = 1f; a = 0.16f * q.rock * sin(t * 21f + q.seed * 6f); if (q.lane && q.failed) a -= 0.05f; if (ripe > 0f) a += 0.022f * sin(t * 55f) * ripe }
+            val c = cos(a * 0.5f); val n = sin(a * 0.5f); val qx = ax * n; val qz = az * n; val far = !q.boss && (x - bx > 45f || z > 34f); val white = if (q.lane && q.state == Thing.State.HIT) 0.12f else if (air && q.air < 0.10f) 0.8f * (1f - q.air / 0.10f) else if (ripe > 0f) 0.05f + 0.15f * ripe else 0f
             for (i in m.indices) { val o = m[i]; if (far && i > 3) break
                 val lx = o.x * size * sx; val ly = o.y * size * sy - pivot; val lz = o.z * size * sx
                 // turn the offset: v + 2 q x (q x v + w v)
                 val cx = -qz * ly + c * lx; val cy = qz * lx - qx * lz + c * ly; val cz = qx * ly + c * lz
                 val rx = lx + 2f * (-qz * cy); val ry = ly + 2f * (qz * cx - qx * cz); val rz = lz + 2f * (qx * cy)
-                put(o.mesh, x + rx, y + pivot + ry, z + rz, o.mat, o.w * size * sx, o.h * size * sy, o.d * size * sx, o.taper, qx, 0f, qz, c, o.c[0], o.c[1], o.c[2], white) }
+                put(o.mesh, x + rx, y + pivot + ry, z + rz, o.mat, o.w * size * sx, o.h * size * sy, o.d * size * sx, o.taper, qx, 0f, qz, c, o.c[0], o.c[1], o.c[2], white, size * sx, size * sy) }
         }
         for (q in s.things) if (q.state == Thing.State.STAND || q.state == Thing.State.HIT) thing(q)
-        for (q in s.sky) thing(q)
+        for (q in s.sky) thing(q); s.boss?.let { if (it.state == Thing.State.AIR) thing(it) }
         // crumbs, drops and confetti
         val pc = fx.pc; for (i in 0 until fx.pieces) { val k = i * 19; val a = pc[k + 11]; val n = sin(a * 0.5f); val f = min(1f, pc[k + 16] * 5f); put(pc[k + 18].toInt(), pc[k], pc[k + 1], pc[k + 2], 0f, pc[k + 6] * f, pc[k + 7] * f, pc[k + 8] * f, 1f, pc[k + 9] * n, 0f, pc[k + 10] * n, cos(a * 0.5f), pc[k + 13], pc[k + 14], pc[k + 15]) }
         if (fx.ball > 0f) you(s, fx, w, bx, by, br)
@@ -241,5 +243,5 @@ class Renderer : Disposable {
     }
 
     override fun dispose() { scene?.dispose(); bloom.dispose(); full.dispose(); noise.dispose(); white.dispose(); listOf(sSky, sGround, sToy, sDepth, sSpark, sTrail, sFinal).forEach { it.dispose() }; solids.forEach { it.dispose() }; sparks.dispose(); trail.dispose(); skin.dispose(); Gdx.gl.glDeleteTexture(tex); Gdx.gl.glDeleteTexture(shadowTex); Gdx.gl.glDeleteFramebuffer(shadowFb) }
-    private companion object { const val SHADOW = 1024 }
+    private companion object { const val SHADOW = 1024; const val N = 18 }
 }

@@ -22,7 +22,18 @@ abstract class World(val id: String, val name: String, val kind: Int, val need: 
     abstract val button: IntArray
     abstract fun tower(t: Thing, d: Dice, o: MutableList<Part>)
     abstract fun small(t: Thing, d: Dice, o: MutableList<Part>)
-    fun model(t: Thing): List<Part> { val o = ArrayList<Part>(10); val d = Dice((t.seed * 1e6f).toLong() + 11L); if (t.lane) tower(t, d, o) else small(t, d, o); return o }
+    fun model(t: Thing): List<Part> { val o = ArrayList<Part>(10); val d = Dice((t.seed * 1e6f).toLong() + 11L); if (t.boss) boss(t, d, o) else if (t.lane) tower(t, d, o) else small(t, d, o); return o }
+    /** What the walls of the boss are made of here. */
+    protected open val skin = 1f
+    /** The landlord: as high as the clouds, with a crown and a face, and it looks at you. */
+    private fun boss(t: Thing, d: Dice, o: MutableList<Part>) {
+        val w = t.w; val h = t.h; val a = paint(d); var b = paint(d); if (b === a) b = paints[(paints.indexOf(a) + 1) % paints.size]; val dark = floatArrayOf(0.01f, 0.01f, 0.02f)
+        o.box(0f, w * 1.16f, 1.4f, WHITE); o.box(1.4f, w, h * 0.40f, a, skin); o.box(1.4f + h * 0.40f, w * 1.10f, 0.9f, WHITE); o.box(2.3f + h * 0.40f, w * 0.90f, h * 0.36f, b); o.box(2.3f + h * 0.76f, w * 1.06f, 1.0f, WHITE); o.box(3.3f + h * 0.76f, w * 0.72f, h * 0.10f, a, skin)
+        for (i in 0..3) o.tube(3.3f + h * 0.76f, w * 0.20f, h * 0.17f, floatArrayOf(1.5f, 0.95f, 0.12f), 0f, 0.1f, x = (if (i % 2 == 0) -1 else 1) * w * 0.40f, z = (if (i < 2) -1 else 1) * w * 0.40f)
+        val y = 2.3f + h * 0.62f; val f = -w * 0.46f
+        for (k in intArrayOf(-1, 1)) { val x = k * w * 0.23f - w * 0.02f; o.ball(y, w * 0.40f, w * 0.44f, WHITE, x = x, z = f); o.ball(y - w * 0.05f, w * 0.19f, w * 0.22f, dark, x = x - w * 0.10f, z = f - w * 0.14f); o.box(y + w * 0.17f, w * 0.44f, w * 0.13f, a, x = x, z = f - w * 0.10f, d = w * 0.26f) }
+        o.box(y - w * 0.52f, w * 0.42f, w * 0.12f, dark, x = -w * 0.02f, z = f, d = w * 0.10f)
+    }
     protected fun paint(d: Dice) = paints[(d.next() * paints.size).toInt().coerceAtMost(paints.size - 1)]
     protected fun MutableList<Part>.box(y: Float, w: Float, h: Float, c: FloatArray, mat: Float = 0f, taper: Float = 1f, x: Float = 0f, z: Float = 0f, d: Float = w) { this += Part(0, x, y + h / 2, z, w, h, d, taper, c, mat) }
     protected fun MutableList<Part>.tube(y: Float, w: Float, h: Float, c: FloatArray, mat: Float = 0f, taper: Float = 1f, x: Float = 0f, z: Float = 0f) { this += Part(1, x, y + h / 2, z, w, h, w, taper, c, mat) }
@@ -73,7 +84,7 @@ object Reef : World("reef", "MIDNIGHT REEF", 1, 120, listOf(
     Mood(0x06322E, 0x148C6A, 0x0F7058, 0xD8FFC4, 1.0f, 0x2A8C74, 0x0A6A54, 0x7CFFA0, 0x03241E, 0xC8FF4B, 1f),
     Mood(0x3A0C3C, 0xB83A6A, 0x8E2C5C, 0xFFD0B8, 1.05f, 0x8C3C80, 0x8A1C5A, 0xFF8CA0, 0x300428, 0xFFB03D, 1f)),
     listOf(lin(0xFF5D8F), lin(0xFF9A4B), lin(0x9A5CFF), lin(0x27C8D8), lin(0xF2E6D0), lin(0x5C7BFF)), lin(0x5BFFE6), floatArrayOf(3.0f, 1.9f, 0.55f), floatArrayOf(0.9f, 2.0f, 2.1f)) {
-    override val button = intArrayOf(0x3DFFD8, 0x0E9A9A, 0x06284E)
+    override val button = intArrayOf(0x3DFFD8, 0x0E9A9A, 0x06284E); override val skin = 7f
     override fun tower(t: Thing, d: Dice, o: MutableList<Part>) {
         val w = t.w; val h = t.h; val a = paint(d)
         when ((d.next() * 4f).toInt()) {
@@ -93,13 +104,13 @@ object Reef : World("reef", "MIDNIGHT REEF", 1, 120, listOf(
 }
 
 /** What the city dreams when it has a temperature: mushrooms, chessboards, and houses that look at you. */
-object Fever : World("fever", "FEVER DREAM", 2, 400, listOf(
+object Fever : World("fever", "FEVER DREAM", 2, 600, listOf(
     Mood(0x8A2BFF, 0xFF5FB0, 0xF25CB4, 0xFFF0C0, 1.9f, 0xC07AE0, 0x7A2BE0, 0xFF8CF0, 0x22063E, 0x12D6C0, 0.3f),
     Mood(0x0AA8C8, 0xC8FF5C, 0x7CE8A0, 0xFFF6D0, 1.9f, 0x7AC0D8, 0xFF4B2B, 0xFFD24B, 0x5C0420, 0xFF2BD6, 0.2f),
     Mood(0x3A1CFF, 0xFF5CE0, 0xB04CF0, 0xFFD8F0, 1.7f, 0x8A6CF0, 0x10C8A0, 0xD0FF5C, 0x04283E, 0xFFE02B, 0.6f),
     Mood(0xFFE02B, 0xFF6B2B, 0xFFA03D, 0xFFFFFF, 1.9f, 0xE0A08C, 0x1C6BFF, 0x8CF6FF, 0x0A0A4E, 0xFF2B5C, 0.1f)),
     listOf(lin(0xFF2B6E), lin(0x2BE0C8), lin(0xFFE02B), lin(0x8A2BFF), lin(0xF7F0FF), lin(0xFF7A1F)), lin(0x1A0A2E), lin(0x0E0E14), floatArrayOf(1.9f, 1.5f, 2.0f), 1f) {
-    override val button = intArrayOf(0xFF3FA4, 0x8A0E6A, 0xFFF6D8)
+    override val button = intArrayOf(0xFF3FA4, 0x8A0E6A, 0xFFF6D8); override val skin = 3f
     override fun tower(t: Thing, d: Dice, o: MutableList<Part>) {
         val w = t.w; val h = t.h; val a = paint(d); val c = paint(d)
         when ((d.next() * 5f).toInt()) {

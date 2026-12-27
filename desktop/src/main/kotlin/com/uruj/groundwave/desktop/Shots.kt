@@ -22,7 +22,7 @@ object Shots {
                 val slams = HashMap<Int, Float>(); var next = 0; var acc = 0f; var wall = 0f; val f = 1 / 60f; val times = a.drop(6)
                 while (next < times.size && wall < 200f) {
                     wall += f; val dt = f * fx.speed; acc += dt
-                    while (acc >= Tuning.DT) { acc -= Tuning.DT; if (bot.press(s)) s.tap(); s.step(); if (!s.dead) fx.afterStep(s); for (e in s.events) { fx.on(e, s); if (e.type == Ev.SLAM) slams[s.slams] = wall }; s.events.clear() }
+                    while (acc >= Tuning.DT) { acc -= Tuning.DT; if (bot.press(s)) s.tap(); s.step(); if (!s.dead) fx.afterStep(s); for (e in s.events) { fx.on(e, s); if (e.type == Ev.SLAM) slams[s.slams] = wall; if (e.type == Ev.CHAIN && e.thing!!.lane) print("[road s%d %.2f n%d] ".format(s.slams, wall, e.n)); if (e.type == Ev.GIANT || e.type == Ev.RIP || e.type == Ev.CASH) print("[${e.type} %.2f] ".format(wall)) }; s.events.clear() }
                     fx.update(s, f, dt); fx.camera(s, f, h.toFloat() / w)
                     val q = times[next]; val due = if (q[0] == 's') { val (k, d) = q.drop(1).split("+"); slams[k.toInt()]?.let { wall >= it + d.toFloat() } ?: false } else wall >= q.toFloat()
                     if (due) { r.draw(s, fx, acc / Tuning.DT); grab("${a[0]}/f%03d.png".format(next)); println("shot %d wall %.2f x %.0f y %.1f sky %d/%d big %b last %s solids %d sparks %d pieces %d err %d".format(next, wall, s.x, s.y, s.sky.size, s.goal, s.big, s.last, r.drawn, fx.sparks, fx.pieces, Gdx.gl.glGetError())); next++ }

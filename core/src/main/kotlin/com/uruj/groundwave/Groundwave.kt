@@ -53,7 +53,7 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         fresh(); lost = platform.graphicsId()
         Gdx.input.inputProcessor = Hand(); Gdx.input.setCatchKey(Input.Keys.BACK, true)
         platform.wantFps(0); platform.step("first picture")
-        log("started best=${save.best} runs=${save.runs} rules=2")
+        log("started best=${save.best} runs=${save.runs} rules=3")
     }
     private fun log(s: String) = Gdx.app.log("Groundwave", "GW $s")
     private fun opened(thrown: Int) = World.all.count { it.need <= thrown }
@@ -77,28 +77,38 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
     private fun go(m: Mode) { mode = m; since = 0f; quiet = 0f; platform.stayLit(m == Mode.PLAY); ui.forgetTouch() }
     fun menu() { if (looking.need > save.thrown) look(World.of(save.world)); fresh(); go(Mode.TITLE) }
 
-    private var wasThrown = 0; private var unlocked: World? = null; private var short = 0L
+    private var wasThrown = 0; private var unlocked: World? = null
     private fun over() {
-        val before = save.best; newBest = sim.score > before && sim.score > 0; short = before - sim.score
+        val before = save.best; newBest = sim.score > before && sim.score > 0
         if (newBest) save.best = sim.score
-        save.most = max(save.most, sim.most); save.skies = max(save.skies, sim.skies); wasThrown = save.thrown; save.thrown += sim.thrown
+        save.most = max(save.most, sim.most); save.skies = max(save.skies, sim.skies); save.chain = max(save.chain, sim.bestChain); save.city = max(save.city, sim.city); wasThrown = save.thrown; save.thrown += sim.thrown
         val now = opened(save.thrown); unlocked = if (now > save.shown) World.all[now - 1] else null; save.shown = max(save.shown, now)
         val mean = if (gaps.isEmpty()) 0f else gaps.sum() / gaps.size
-        val line = "%s %.0fs %dm score %d %s sky %d filled %d slams %d perfect %d thrown %d avg %.0fms fps %.0f sharp %.2f heat %d".format(java.util.Locale.US, looking.id, sim.time, sim.distance.toInt(), sim.score, sim.death?.name ?: "?", sim.most, sim.skies, sim.slams, sim.perfects, sim.thrown, mean, guard.fps, guard.scale, platform.heat)
+        val line = "%s %.0fs %dm score %d %s sky %d filled %d city %d chain %d slams %d perfect %d thrown %d avg %.0fms fps %.0f sharp %.2f heat %d".format(java.util.Locale.US, looking.id, sim.time, sim.distance.toInt(), sim.score, sim.death?.name ?: "?", sim.most, sim.skies, sim.city, sim.bestChain, sim.slams, sim.perfects, sim.thrown, mean, guard.fps, guard.scale, platform.heat)
         save.log = (save.log.split("\n").filter { it.isNotEmpty() } + line).takeLast(20).joinToString("\n"); save.sharp = (guard.scale * 100).toInt(); save.flush()
         log("result $line best=${save.best}"); if (unlocked != null) audio?.play("best", 0.8f) else if (newBest && before > 0L) audio?.play("best", 0.7f)
-        go(Mode.RESULT)
+        nearly = nearly(before); go(Mode.RESULT)
+    }
+
+    /** What this run came closest to, in true numbers. Nothing is said when nothing was close. */
+    private var nearly: String? = null
+    private fun nearly(before: Long): String? {
+        val all = ArrayList<Pair<Float, String>>(); val sky = sim.goal - sim.near; val far = sky / sim.goal.toFloat()
+        if (far < 0.45f) all += far to (if (sky == 1) "1 more in the air and you were a giant!" else "$sky more in the air and you were a giant!")
+        val s = before - sim.score; if (s > 0 && s < before * 0.35f) all += s / before.toFloat() to "Only ${num(s)} short of your best!"
+        World.all.firstOrNull { it.need > save.thrown }?.let { w -> val left = w.need - save.thrown; if (left <= max(12, sim.thrown)) all += left / w.need.toFloat() * 0.8f to "$left more thrown open ${w.name}!" }
+        return all.minByOrNull { it.first }?.second
     }
 
     /** What a tester can paste into the chat: the phone and the last runs. Nothing leaves the phone by itself. */
-    private fun report() = "Groundwave ${platform.versionName}\n${platform.device}, ${renderer.outW}x${renderer.outH} at ${platform.refresh.toInt()} Hz\nbest ${save.best}, runs ${save.runs}, thrown ${save.thrown}, most in the air ${save.most}, skies ${save.skies}\n${save.log}"
+    private fun report() = "Groundwave ${platform.versionName}\n${platform.device}, ${renderer.outW}x${renderer.outH} at ${platform.refresh.toInt()} Hz\nbest ${save.best}, runs ${save.runs}, thrown ${save.thrown}, most in the air ${save.most}, skies ${save.skies}, city ${save.city}, chain ${save.chain}\n${save.log}"
 
     /** A finger or a key. The rules hear it in the same moment, not when it is lifted. */
     private fun press() {
         when (mode) {
             Mode.TITLE -> if (looking.need <= save.thrown) begin()
             Mode.PLAY -> sim.tap()
-            Mode.RESULT -> if (since > 0.45f) begin()
+            Mode.RESULT -> if (since > 0.35f) begin()
             else -> {}
         }
     }
@@ -147,7 +157,7 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         val dt0 = min(real, 0.05f); clock += dt0; since += dt0; quiet += dt0; copied -= dt0; hopp *= exp(-dt0 * 9f); skyHop *= exp(-dt0 * 9f)
         val title = mode == Mode.TITLE || mode == Mode.SETTINGS && from == Mode.TITLE
         if (mode == Mode.PLAY || mode == Mode.RESULT || title) {
-            val l = lesson(); val slow = if (l in 0f..0.17f) 0.10f + 0.05f * save.learned else if (l in 0f..0.34f) 0.45f else 1f
+            val l = lesson(); val slow = if (l in 0f..0.20f) 0.10f + 0.05f * save.learned else if (l in 0f..0.45f) 0.45f else 1f
             val dt = dt0 * fx.speed * slow * (if (title) 0.8f else 1f); acc += dt
             fx.menu += ((if (title) 1f else 0f) - fx.menu) * (1f - exp(-dt0 * 4f)); if (title && since < 0.05f) fx.menu = 1f
             var n = 0
@@ -159,9 +169,11 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
                 if (sim.dead && !was) break
             }
             if (acc > Tuning.DT) acc = 0f
+            // a giant makes the ground shake with every beat, and that keeps the band going until he meets the boss
+            if (sim.big && !sim.dead) { stomp -= dt; if (stomp <= 0f) { stomp += sim.beat; fx.stomp(sim); audio?.play("rock", 0.55f, -6f); audio?.bar(sim.sky.size, sim.beat, 1f, true, true); buzz(16, 0.7f) } } else stomp = 0.5f
             fx.update(sim, dt0, dt)
             if (title && sim.dead) fresh()
-            if (mode == Mode.PLAY && sim.dead) { deadFor += dt0; if (deadFor > 0.80f) { deadFor = 0f; over() } } else deadFor = 0f
+            if (mode == Mode.PLAY && sim.dead) { deadFor += dt0; if (deadFor > 0.65f) { deadFor = 0f; over() } } else deadFor = 0f
         }
         audio?.let { a -> a.volume = if (title) 0.42f else if (mode == Mode.PAUSE || mode == Mode.SETTINGS) 0.5f else 1f; a.speed = if (sim.dead) 0.45f else if (mode == Mode.PLAY && fx.speed in 0.1f..0.6f) 0.55f else 1f; a.wind = if (mode == Mode.PLAY && !sim.dead) (if (sim.mode == Sim.Mode.SLAM) 0.9f else 0.25f + (if (sim.big) 0.3f else 0f)) else 0f }
         val i = pops.iterator(); while (i.hasNext()) { val p = i.next(); p.age += dt0; if (p.age > p.life) i.remove() }
@@ -172,7 +184,7 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         val still = (mode == Mode.PAUSE || mode == Mode.SETTINGS) && quiet > 1.2f || mode == Mode.RESULT && since > 6f && quiet > 6f || mode == Mode.TITLE && quiet > 45f
         if (still && Gdx.graphics.isContinuousRendering && bot == null) { Gdx.graphics.isContinuousRendering = false; audio?.hush() }
     }
-    private var deadFor = 0f
+    private var deadFor = 0f; private var stomp = 0f
 
     private fun pop(t: String, big: Int, x: Float, y: Float, c: Int, life: Float = 0.9f, size: Float = 1f, seat: Int = 0) {
         if (mode != Mode.PLAY) return; pops.removeAll { it.seat == seat }          // one word at a time in every place
@@ -201,11 +213,16 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
             Ev.BOUNCE -> a?.play("${w}_land", 0.45f, 4f - e.k * 0.35f, pan)
             Ev.LOST -> if (e.x - sim.x > -20f) a?.play("${w}_land", 0.6f, -3f, pan)
             Ev.WALL -> { a?.play("wall", 0.6f); buzz(10, 0.5f) }
-            Ev.GIANT -> { a?.play("giant", 0.9f); pop("SKY FULL!", 2, 0f, 0f, 0xFFE24B, 1.5f, 1.15f, 2); buzz(120, 1f) }
+            Ev.GIANT -> { a?.play("giant", 0.9f); pop("GIANT!", 2, 0f, 0f, 0xFFE24B, 1.5f, 1.25f, 2); buzz(120, 1f) }
             Ev.BURST -> { a?.play("${w}_pop", 0.6f, if (e.k > 0.5f) (e.thing!!.seed * 9f) else -4f, pan, if (e.k > 0.5f) e.thing!!.seed * 0.5f else 0f); if (e.k < 0.5f) { skyHop = 1f; buzz(18, 0.8f) } }
-            Ev.CASH -> { a?.play("cash", 0.9f); pop("+${num(e.n.toLong())}", 2, 0f, 0f, 0x7CFFB0, 1.4f, 1.2f, 2); buzz(60, 1f) }
+            Ev.CASH -> { a?.play("cash", 0.9f); pop("+${num(e.n.toLong())}", 2, 0f, 0f, 0x7CFFB0, 1.4f, 1.2f, 2); pop("CITY ${sim.city}", 2, 0f, 0f, 0xFFFFFF, 1.9f, 0.8f, 3); buzz(60, 1f) }
             Ev.DIE -> { a?.hush(); a?.play("crash", 1f); buzz(140, 1f) }
-            Ev.KICK -> {}
+            Ev.KICK -> { a?.play("${w}_pop", 0.28f, 5f - e.k * 0.3f, pan); skyHop = max(skyHop, 0.5f) }
+            Ev.CHAIN -> { val road = e.thing!!.lane; val up = min(14, e.n); a?.play("${w}_pop", if (road) 0.9f else 0.4f, up - (if (road) 6f else 0f), pan); a?.tone(up, if (road) 0.6f else 0.32f, pan); skyHop = 1f; if (road) { a?.play("rock", 0.7f, 3f, pan); buzz(26, 0.9f) }
+                if (e.n > 1) pop("CHAIN ${e.n}", 1, e.x, e.y + 5f, if (e.n > 9) 0xFF5FA8 else if (e.n > 4) 0xFF9A3D else 0x7CFFB0, 0.95f, 0.85f + 0.035f * min(14, e.n), 1) }
+            Ev.BONK -> a?.play("rock", 0.35f, 5f, pan)
+            Ev.BOSS -> { a?.play("rock", 0.9f, -7f); a?.play("rock", 0.9f, -5f, 0f, 0.3f) }
+            Ev.RIP -> { a?.play("crash", 0.9f, -4f); a?.play("giant", 0.8f, 5f); for (i in 0..7) a?.tone(3 + i, 0.4f, 0f, 0.06f * i); pop(when (e.grade) { Grade.PERFECT -> "BOSS OUT! x3"; Grade.GREAT -> "BOSS OUT! x2"; else -> "BOSS OUT!" }, 2, 0f, 0f, 0xFFE24B, 1.1f, 1.1f, 2); buzz(180, 1f) }
         }
     }
 
@@ -259,28 +276,29 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         // the one meter: how full the sky is
         val bw = 520f * u; val x = (ui.w - bw) / 2; val y = ui.top - 210f * u; val n = sim.sky.size; val full = if (sim.big) sim.giant / Tuning.GIANT else n / sim.goal.toFloat(); val c = if (sim.big) rainbow[(clock * 14f).toInt() % 7] else if (full > 0.74f) 0xFF7FC0 else looking.button[0]; val hop = 4f * u * skyHop
         ui.meter(x - hop, y - hop, bw + 2 * hop, 46f * u + 2 * hop, full, c)
-        ui.text(if (sim.big) "GIANT!" else "$n / ${sim.goal} in the air", ui.small, x, y + 23f * u + ui.small.capHeight / 2, bw, Align.center, 1f, 1f, 1f, 1f, 1f + 0.12f * skyHop)
+        ui.text(if (sim.big) "RIP OUT THE BOSS" else "$n / ${sim.goal} in the air", ui.small, x, y + 23f * u + ui.small.capHeight / 2, bw, Align.center, 1f, 1f, 1f, 1f, 1f + 0.12f * skyHop)
         for (p in pops) {
             val q = p.age / p.life; val a = min(1f, (1f - q) * 4f); val f = when (p.big) { 0 -> ui.big; 1 -> ui.big; else -> ui.huge }; val s0 = p.size * (1f + 0.7f * exp(-p.age * 16f)); val plain = ui.width(p.text, f)
-            if (p.seat == 2) { val s = min(s0, (ui.w - 60f * u) / plain); ui.center(p.text, f, ui.h * 0.74f, p.r, p.g, p.b, a, s); continue }
+            if (p.seat >= 2) { val s = min(s0, (ui.w - 60f * u) / plain); ui.center(p.text, f, ui.h * 0.74f - (if (p.seat == 2) 0f else 215f * u), p.r, p.g, p.b, a, s); continue }
             renderer.spot(p.x, p.y, 0f, at); if (at.z > 1f) continue; val s = min(s0, (ui.w - 90f * u) / plain); val w = plain * s
             ui.text(p.text, f, (at.x * ui.w - w / 2).coerceIn(36f * u, max(36f * u, ui.w - w - 36f * u)), (at.y * ui.h + 90f * u * q).coerceIn(ui.h * 0.18f, ui.h * 0.80f), w, Align.left, p.r, p.g, p.b, a, s)
         }
         if (!sim.dead && ui.round(ui.w - d - 36f * u, ui.top - d, d, 0)) hold()
         val l = lesson(); val y1 = ui.h * 0.155f          // under the road, so it never covers what it talks about
-        if (l in 0f..0.17f) ui.center("TAP!", ui.title, y1 + 90f * u, 1f, 0.89f, 0.30f, 1f, 1f + 0.08f * sin(clock * 24f))
-        else if (l >= 0f) { val t = if (sim.slams == 0) "Fly close to the building" else "Closer is better"; ui.center(t, ui.big, y1 + 40f * u, scale = min(1f, (ui.w - 70f * u) / (ui.width(t, ui.big) + 1f))) }
+        val b = sim.boss; val pull = b != null && b.state == Thing.State.STAND && save.skies < 2 && sim.gap(b) < sim.vx * 0.55f
+        if (l in 0f..0.20f || pull) ui.center("TAP!", ui.title, y1 + 90f * u, 1f, 0.89f, 0.30f, 1f, 1f + 0.08f * sin(clock * 24f))
+        else if (l >= 0f) { val t = if (sim.slams == 0) "Tap over the arrows" else "Closer throws more"; ui.center(t, ui.big, y1 + 40f * u, scale = min(1f, (ui.w - 70f * u) / (ui.width(t, ui.big) + 1f))) }
     }
 
     private fun result() {
         val u = ui.u; val a = min(1f, since * 5f); val death = sim.death ?: return
-        val (head, why) = when (death) { Death.SOON -> "TOO EARLY" to "The wave died on the way. Get closer."; Death.LATE -> "CRASH!" to "Slam just before the wall."; Death.NOTHING -> "CRASH!" to "Tap before you reach the wall." }
+        val (head, why) = when (death) { Death.SOON -> "TOO EARLY" to "Your slam fell short. Tap over the arrows."; Death.LATE -> "CRASH!" to "Slam just before the wall."; Death.NOTHING -> "CRASH!" to "Tap before you reach the wall." }
         ui.center(head, ui.huge, ui.h * 0.90f, 1f, 0.42f, 0.48f, a, min(0.85f, (ui.w - 80f * u) / (ui.width(head, ui.huge) + 1f))); ui.center(why, ui.mid, ui.h * 0.90f - 128f * u, 1f, 1f, 1f, a, min(1f, (ui.w - 60f * u) / (ui.width(why, ui.mid) + 1f)))
         val pump = 1f + 0.35f * exp(-since * 9f); ui.center(num(shownScore.toLong()), ui.title, ui.h * 0.735f, 1f, 1f, 1f, a, min(pump, (ui.w - 60f * u) / (ui.width(num(sim.score), ui.title) + 1f)))
         val y0 = ui.h * 0.735f - 225f * u
-        if (newBest) ui.center("NEW BEST!", ui.big, y0, 1f, 0.89f, 0.30f, a, 1f + 0.06f * sin(clock * 9f)) else if (short in 1..max(20L, save.best / 5)) ui.center("Only ${num(short)} short of your best!", ui.mid, y0 - 6f * u, 1f, 0.89f, 0.30f, a) else ui.center("BEST ${num(save.best)}", ui.mid, y0 - 6f * u, 1f, 1f, 1f, a)
+        if (newBest) ui.center("NEW BEST!", ui.big, y0, 1f, 0.89f, 0.30f, a, 1f + 0.06f * sin(clock * 9f)) else if (nearly != null) ui.center(nearly!!, ui.mid, y0 - 6f * u, 1f, 0.89f, 0.30f, a, min(1f, (ui.w - 60f * u) / (ui.width(nearly!!, ui.mid) + 1f)) * (1f + 0.02f * sin(clock * 6f))) else ui.center("BEST ${num(save.best)}", ui.mid, y0 - 6f * u, 1f, 1f, 1f, a)
         val bw = ui.w - 120f * u; val x = 60f * u; var y = y0 - 260f * u; val third = (bw - 40f * u) / 3
-        for ((i, r) in listOf("${sim.most}" to "in the air", "${sim.perfects}" to "perfect", "${sim.skies}" to (if (sim.skies == 1) "sky filled" else "skies filled")).withIndex()) { val cx = x + i * (third + 20f * u); ui.panel(cx, y, third, 160f * u, 40f * u, 0.13f, 0.04f, 0.22f, 0.80f * a); ui.text(r.first, ui.big, cx, y + 138f * u, third, Align.center, 1f, 0.89f, 0.30f, a); ui.text(r.second, ui.small, cx, y + 50f * u, third, Align.center, 1f, 1f, 1f, a, 0.9f) }
+        for ((i, r) in listOf("${sim.most}" to "in the air", "${sim.bestChain}" to "best chain", "${sim.city}" to "city").withIndex()) { val cx = x + i * (third + 20f * u); ui.panel(cx, y, third, 160f * u, 40f * u, 0.13f, 0.04f, 0.22f, 0.80f * a); ui.text(r.first, ui.big, cx, y + 138f * u, third, Align.center, 1f, 0.89f, 0.30f, a); ui.text(r.second, ui.small, cx, y + 50f * u, third, Align.center, 1f, 1f, 1f, a, 0.9f) }
         // what comes next is always in sight, and every run moves it
         y -= 190f * u; val next = World.all.firstOrNull { it.need > save.thrown }; val got = unlocked
         if (got != null) { ui.center("NEW WORLD OPEN!", ui.big, y + 118f * u, 0.49f, 1f, 0.69f, a, 1f + 0.05f * sin(clock * 8f)); if (ui.secondary("Play ${got.name}", x + 60f * u, y - 80f * u, bw - 120f * u, 112f * u)) { look(got); begin() } }
