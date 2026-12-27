@@ -316,8 +316,9 @@ open class Groundwave(private val platform: Platform) : ApplicationAdapter() {
         y -= 10f * u
         if (ui.secondary(if (save.learned < Save.LESSON) "The lesson runs next time" else "Teach me again", x, y - 60f * u, bw, 110f * u, ui.small)) { save.learned = 0; save.told = 0; save.flush() }
         if (ui.secondary(if (copied > 0f) "Copied. Paste it to Claude" else "Copy test report", x, y - 190f * u, bw, 110f * u, ui.small)) { platform.copy(report()); copied = 3f }
-        if (ui.primary("DONE", x, ui.bottom + 40f * u, bw, 140f * u)) go(from)
-        ui.center("Groundwave ${platform.versionName}", ui.small, y - 235f * u, 0.6f, 0.6f, 0.8f, 1f, 0.8f)
+        // right under the list and not at the foot of the screen: there Android lays its own bubble over it after a copy
+        if (ui.primary("DONE", x, max(ui.bottom + 20f * u, y - 390f * u), bw, 140f * u)) go(from)
+        ui.center("Groundwave ${platform.versionName}", ui.small, ui.bottom + 20f * u, 0.6f, 0.6f, 0.8f, 1f, 0.8f)
     }
     /** For tests: the middle of the button whose name starts with [word]. */
     fun button(word: String) = ui.find(word)
