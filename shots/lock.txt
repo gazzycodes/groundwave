@@ -1,0 +1,39 @@
+lock test, process 3165
+pin '' slow: 0 resumed, 0 rebuilt, process 3165
+pin '' blink: 0 resumed, 0 rebuilt, process 3165
+pin '' hurry: 0 resumed, 0 rebuilt, process 3165
+pin '' slow: 0 resumed, 0 rebuilt, process 3165
+pin '' hurry: 0 resumed, 0 rebuilt, process 3165
+Pin set to '1111'
+pin '1111' slow: 0 resumed, 0 rebuilt, process 3165
+pin '1111' blink: 0 resumed, 0 rebuilt, process 3165
+pin '1111' hurry: 0 resumed, 0 rebuilt, process 3165
+pin '1111' slow: 0 resumed, 0 rebuilt, process 3165
+pin '1111' hurry: 0 resumed, 0 rebuilt, process 3165
+LOCK CLEAN
+lock test, process 3165
+pin '' slow: 0 resumed, 0 rebuilt, process 3165
+pin '' blink: 0 resumed, 0 rebuilt, process 3165
+pin '' hurry: 0 resumed, 0 rebuilt, process 3165
+pin '' slow: 0 resumed, 0 rebuilt, process 3165
+pin '' hurry: 0 resumed, 0 rebuilt, process 3165
+Pin set to '1111'
+pin '1111' slow: 0 resumed, 0 rebuilt, process 3165
+pin '1111' blink: 0 resumed, 0 rebuilt, process 3165
+pin '1111' hurry: 0 resumed, 0 rebuilt, process 3165
+pin '1111' slow: 0 resumed, 0 rebuilt, process 3165
+pin '1111' hurry: 0 resumed, 0 rebuilt, process 3165
+LOCK CLEAN
+lock test, process 3165
+pin '' slow: 0 resumed, 0 rebuilt, process 3165
+pin '' blink: 0 resumed, 0 rebuilt, process 3165
+pin '' hurry: 0 resumed, 0 rebuilt, process 3165
+pin '' slow: 0 resumed, 0 rebuilt, process 3165
+pin '' hurry: 0 resumed, 0 rebuilt, process 3165
+Pin set to '1111'
+pin '1111' slow: 0 resumed, 0 rebuilt, process 3165
+pin '1111' blink: 0 resumed, 0 rebuilt, process 3165
+pin '1111' hurry: 0 resumed, 0 rebuilt, process 3165
+pin '1111' slow: 0 resumed, 0 rebuilt, process 3165
+pin '1111' hurry: 0 resumed, 0 rebuilt, process 3165
+LOCK CLEAN
