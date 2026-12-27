@@ -1,0 +1,20 @@
+GW scene title
+GW scene settings
+GW scene back
+GW scene lesson
+GW scene paused
+GW scene playing
+GW scene sky_full
+GW scene boss
+GW scene city_two
+GW scene later_1
+GW scene later_2
+GW scene later_3
+GW scene reef
+GW scene reef_later
+GW scene fever
+GW scene fever_later
+GW scene result
+GW scene title_best
+GW scene all done
+GW scene again

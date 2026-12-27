@@ -1,0 +1,64 @@
+12-27 15:21:20.247  2210  2684 D libEGL  : Emulator has host GPU support, qemu.gles is set to 1.
+12-27 15:21:20.289  2210  2684 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:21:20.360  2210  2684 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:21:20.388  2210  2684 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-27 15:21:24.474  4402  4402 I Groundwave: GW step window
+12-27 15:21:24.481  4402  4436 D libEGL  : Emulator has host GPU support, qemu.gles is set to 1.
+12-27 15:21:24.517  4402  4436 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:21:24.517  4402  4436 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:21:24.549  4402  4436 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-27 15:21:25.078  4402  4440 I Groundwave: GW step save
+12-27 15:21:25.085  4402  4440 I Groundwave: GW step shaders
+12-27 15:21:25.203  4261  4280 D libEGL  : Emulator has host GPU support, qemu.gles is set to 1.
+12-27 15:21:25.242  4261  4280 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:21:25.242  4261  4280 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:21:25.243  4261  4280 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-27 15:21:26.626  4402  4440 I Groundwave: GW step words
+12-27 15:21:26.652  4402  4440 I Groundwave: GW step sound
+12-27 15:21:26.834  4402  4440 I Groundwave: GW step first picture
+12-27 15:21:26.835  4402  4440 I Groundwave: GW started best=0 runs=0 rules=3
+12-27 15:21:30.523  4822  4855 D libEGL  : Emulator has host GPU support, qemu.gles is set to 1.
+12-27 15:21:30.585  4402  4440 I Groundwave: GW scene title
+12-27 15:21:31.456  4402  4440 I Groundwave: GW open and drawing
+12-27 15:21:33.793  4402  4440 I Groundwave: GW scene settings
+12-27 15:21:35.338  4822  4855 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:21:35.339  4822  4855 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:21:35.339  4822  4855 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-27 15:21:36.615  4402  4440 I Groundwave: GW scene back
+12-27 15:21:37.585  4402  4440 I Groundwave: GW run started seed=54851439250 world=toy lesson=0
+12-27 15:21:37.809  4402  4440 I Groundwave: GW scene lesson
+12-27 15:21:43.806  4402  4440 I Groundwave: GW scene paused
+12-27 15:21:46.990  4402  4440 I Groundwave: GW scene playing
+12-27 15:22:10.439  5891  5923 D libEGL  : Emulator has host GPU support, qemu.gles is set to 1.
+12-27 15:22:15.057  5891  5923 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:22:15.058  5891  5923 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:22:15.058  5891  5923 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-27 15:22:23.408  4402  4440 I Groundwave: GW scene sky_full
+12-27 15:22:24.126  4402  4440 I Groundwave: GW sharpness 0.7 capped=false fps=5.7727327
+12-27 15:22:36.359  4402  4440 I Groundwave: GW scene boss
+12-27 15:22:37.959  4402  4440 I Groundwave: GW scene city_two
+12-27 15:22:41.979  4402  4440 I Groundwave: GW scene later_1
+12-27 15:22:48.076  4402  4440 I Groundwave: GW scene later_2
+12-27 15:22:54.139  4402  4440 I Groundwave: GW scene later_3
+12-27 15:22:56.036  4402  4440 I Groundwave: GW sharpness 0.66 capped=false fps=6.862536
+12-27 15:23:00.100  4402  4440 I Groundwave: GW run started seed=137349481180 world=reef lesson=3
+12-27 15:23:00.247  4402  4440 I Groundwave: GW scene reef
+12-27 15:23:08.321  4402  4440 I Groundwave: GW scene reef_later
+12-27 15:23:15.052  4402  4440 I Groundwave: GW run started seed=152322016010 world=fever lesson=3
+12-27 15:23:15.362  4402  4440 I Groundwave: GW scene fever
+12-27 15:23:23.343  4402  4440 I Groundwave: GW scene fever_later
+12-27 15:23:32.611  4402  4440 I Groundwave: GW result fever 5s 95m score 39 LATE sky 7 filled 0 city 1 chain 4 slams 1 perfect 1 thrown 7 avg 78ms fps 7 sharp 0.66 heat 0 best=39
+12-27 15:23:32.941  4402  4440 I Groundwave: GW scene result
+12-27 15:23:37.137  4402  4440 I Groundwave: GW scene title_best
+12-27 15:23:39.812  4402  4440 I Groundwave: GW scene all done
+12-27 15:23:40.133  4402  4440 I Groundwave: GW scene again
+12-27 15:23:41.819  4402  4440 I Groundwave: GW run started seed=179087540070 world=fever lesson=3
+12-27 15:24:13.746  6988  6988 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:24:13.765  6988  6988 I AndroidRuntime: Using default boot image
+12-27 15:24:13.765  6988  6988 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:24:14.156  6988  6988 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-27 15:24:14.282  6988  6988 D AndroidRuntime: Shutting down VM
+12-27 15:24:15.101  1908  7001 D libEGL  : Emulator has host GPU support, qemu.gles is set to 1.
+12-27 15:24:15.213  1908  7001 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-27 15:24:15.222  1908  7001 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-27 15:24:15.225  1908  7001 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
